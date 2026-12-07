@@ -17,6 +17,8 @@ async function main() {
     record(page);
     const origin = process.env.BRUJUMIAU_URL || 'http://localhost:3000';
     await page.goto(origin + '/mascota.html');
+    await page.getByText('Tranquilo', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('progressbar').count(), 0);
     const food = page.getByRole('button', { name: 'Ofrecer comida' });
     await food.click();
     assert.match(await page.getByRole('status').textContent(), /comida/);
@@ -32,7 +34,7 @@ async function main() {
     await page.reload();
     await page.getByRole('button', { name: 'Mostrar invitaciones' }).click();
     await food.click();
-    await page.waitForFunction(() => document.getElementById('state').textContent.includes('cuenco'));
+    await page.getByText('Comiendo', { exact: true }).waitFor();
     if (process.env.BRUJUMIAU_SCREENSHOT) {
       await page.screenshot({ path: process.env.BRUJUMIAU_SCREENSHOT });
     }
@@ -54,7 +56,7 @@ async function main() {
     assert.match(await standalone.getByRole('status').textContent(), /ovillo/);
     await standalone.getByRole('button', { name: 'Solo observar' }).click();
     assert.equal(await standalone.getByRole('button', { name: 'Ofrecer agua' }).isVisible(), false);
-    await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('juega'));
+    await standalone.getByText('Entretenido', { exact: true }).waitFor();
     await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('mira a su alrededor'));
     await standalone.getByRole('button', { name: 'Mostrar invitaciones' }).click();
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
