@@ -7,16 +7,17 @@ from mimetypes import guess_type
 
 root = Path(__file__).resolve().parents[1]
 
-def build(directory, source, tag, output):
-    html = (directory / "index.html").read_text()
-    css = (directory / "style.css").read_text()
+def build(directory, source, tag, output, entry="index.html", style="style.css", include=None):
+    html = (directory / entry).read_text()
+    css = (directory / style).read_text()
     images = {
         file.stem: "data:" + guess_type(file.name)[0] + ";base64," + b64encode(file.read_bytes()).decode()
         for file in sorted((directory / "assets").glob("*.webp")) +
         sorted((directory / "assets" / "character" / "extracted").glob("*.png"))
+        if include is None or file.stem in include
     }
     script = "const EMBEDDED=" + json.dumps(images, separators=(",", ":")) + ";\n" + source
-    html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
+    html = html.replace(f'<link rel="stylesheet" href="{style}">', '<style>' + css + '</style>')
     html = html.replace(tag, '<script>\n' + script.replace('</script', '<\\/script') + '\n</script>')
     output.write_text(html)
 
@@ -39,3 +40,10 @@ build(root, "{\n" + source + "\n}", '<script type="module" src="src/lab.mjs"></s
 original = root / "v03"
 build(original, (original / "lab.js").read_text(), '<script src="lab.js"></script>',
       root / "Brujumiau-v03.html")
+
+game = "'use strict';\nconst modules = {};\n" + "\n".join(
+    bundle(file, file) for file in ("locomocion", "rig", "mascota-estado", "mascota")
+)
+build(root, "{\n" + game + "\n}", '<script type="module" src="src/mascota.mjs"></script>',
+      root / "Brujumiau-mascota.html", entry="mascota.html", style="mascota.css",
+      include={"sleep", *(f"feed-{i}" for i in range(6))})

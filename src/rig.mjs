@@ -433,6 +433,10 @@ export const characterAssets = [
   'part-head-side', 'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front', 'pose-sit-side'
 ];
 
+export function makeWalkingRig(image) {
+  return { continuousImage: image, continuousMesh: makeMesh([0, 0, 486, 337]) };
+}
+
 export function makeCharacterRig(images) {
   const head = registeredLayer(ctx => ctx.drawImage(images['part-head-side'], 247, 20, 200, 185));
   const seatedBody = registeredLayer(ctx => {
@@ -444,9 +448,7 @@ export function makeCharacterRig(images) {
     ctx.drawImage(pose, 0, 0, 242, 304);
   });
   return {
-    head, seatedBody,
-    continuousImage: images['feed-0'],
-    continuousMesh: makeMesh([0, 0, 486, 337])
+    ...makeWalkingRig(images['feed-0']), head, seatedBody
   };
 }
 

@@ -1,0 +1,176 @@
+import { Mascota, bowls } from './mascota-estado.mjs';
+import { drawRig, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
+
+const canvas = document.getElementById('room');
+const ctx = canvas.getContext('2d');
+const status = document.getElementById('state');
+const reply = document.getElementById('reply');
+const pause = document.getElementById('pause');
+const actions = [...document.querySelectorAll('[data-invite]')];
+const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
+const pet = new Mascota();
+const stateText = {
+  idle: 'Brujumiau mira a su alrededor.',
+  walking: 'Brujumiau pasea por la habitación.',
+  greeting: 'Brujumiau te ha visto.',
+  resting: 'Brujumiau duerme.',
+  meal: 'Brujumiau se ha acercado a un cuenco.'
+};
+
+function oval(context, x, y, rx, ry, fill) {
+  context.beginPath();
+  context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  context.fillStyle = fill;
+  context.fill();
+}
+
+function rounded(context, x, y, width, height, radius, fill) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  context.fillStyle = fill;
+  context.fill();
+}
+
+function makeRoom() {
+  const room = document.createElement('canvas');
+  room.width = canvas.width;
+  room.height = canvas.height;
+  const g = room.getContext('2d');
+  const wall = g.createLinearGradient(0, 0, 0, 277);
+  wall.addColorStop(0, '#f8ead2');
+  wall.addColorStop(1, '#e8d0b1');
+  g.fillStyle = wall;
+  g.fillRect(0, 0, 700, 277);
+  g.fillStyle = '#c99f76';
+  g.fillRect(0, 260, 700, 10);
+  g.fillStyle = '#e2bd91';
+  g.fillRect(0, 270, 700, 160);
+  g.strokeStyle = '#ad7a5030';
+  for (const y of [286, 310, 343, 385]) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(700, y);
+    g.stroke();
+  }
+
+  rounded(g, 246, 30, 207, 165, 16, '#ae825d');
+  g.save();
+  g.beginPath();
+  g.roundRect(253, 37, 193, 149, 10);
+  g.clip();
+  g.fillStyle = '#c5dcd5';
+  g.fillRect(252, 36, 196, 151);
+  oval(g, 399, 79, 24, 24, '#f6df9e');
+  oval(g, 289, 179, 111, 58, '#a3b99a');
+  oval(g, 407, 188, 120, 63, '#91ab91');
+  oval(g, 348, 194, 180, 39, '#788f76');
+  g.restore();
+  g.fillStyle = '#ad825d';
+  g.fillRect(346, 37, 7, 149);
+  g.fillRect(253, 104, 193, 6);
+  rounded(g, 237, 185, 225, 11, 5, '#a67450');
+
+  oval(g, 350, 347, 168, 48, '#ab7f5a27');
+  oval(g, 350, 345, 160, 45, '#a8ab8e');
+  oval(g, 350, 343, 149, 40, '#b9bca1');
+  rounded(g, 30, 228, 70, 32, 12, '#a8ad90');
+  rounded(g, 38, 222, 54, 15, 7, '#c5c6a9');
+  return room;
+}
+
+function drawBowl(x, water, front) {
+  const y = 316;
+  if (!front) {
+    oval(ctx, x, y + 13, 36, 8, '#67493222');
+    oval(ctx, x, y, 33, 12, water ? '#669fa0' : '#c08454');
+    oval(ctx, x, y, 26, 8, water ? '#bde0db' : '#795034');
+    if (!water) {
+      for (let i = 0; i < 10; i++) {
+        oval(ctx, x + (i % 5 - 2) * 8, y + (i < 5 ? -3 : 3), 3, 2.5, '#d6a165');
+      }
+    }
+    return;
+  }
+  ctx.beginPath();
+  ctx.moveTo(x - 33, y);
+  ctx.quadraticCurveTo(x - 30, y + 23, x, y + 23);
+  ctx.quadraticCurveTo(x + 30, y + 23, x + 33, y);
+  ctx.quadraticCurveTo(x, y + 15, x - 33, y);
+  ctx.fillStyle = water ? '#578c91' : '#bd814d';
+  ctx.fill();
+}
+
+function drawCat(images, rig, { pose, sprite, lap }) {
+  oval(ctx, pose.x, FLOOR + 1, sprite === 'sleep' ? 100 : 119, 11, '#62402025');
+  if (!sprite) {
+    drawRig(ctx, rig, pose);
+    return;
+  }
+  const image = images[sprite];
+  ctx.save();
+  ctx.translate(pose.x, FLOOR);
+  ctx.scale(pose.facing * SCALE, SCALE);
+  if (sprite === 'sleep') {
+    ctx.drawImage(image, -image.width / 2, -image.height);
+  } else {
+    ctx.drawImage(image, -image.width / 2, -GROUND);
+    if (lap) oval(ctx, 184, 285 - GROUND + lap * 5, 4, 3 + lap * 4, '#d57c83');
+  }
+  ctx.restore();
+}
+
+async function start() {
+  const images = Object.fromEntries(await Promise.all(names.map(async name => {
+    const image = new Image();
+    image.src = (typeof EMBEDDED !== 'undefined' && EMBEDDED[name]) || 'assets/' + name + '.webp';
+    await image.decode();
+    return [name, image];
+  })));
+  const rig = makeWalkingRig(images['feed-0']);
+  const room = makeRoom();
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let previous = null;
+  let lastKind;
+  let needsDraw = true;
+
+  function setPause(value) {
+    paused = value;
+    previous = null;
+    pause.textContent = paused ? 'Reanudar' : 'Pausar';
+    for (const button of actions) button.disabled = paused;
+  }
+
+  pause.disabled = false;
+  setPause(paused);
+  pause.addEventListener('click', () => setPause(!paused));
+  for (const button of actions) {
+    button.addEventListener('click', () => { reply.textContent = pet.invite(button.dataset.invite); });
+  }
+  document.addEventListener('visibilitychange', () => { previous = null; });
+  if (typeof EMBEDDED !== 'undefined') document.getElementById('lab-link').hidden = true;
+
+  function frame(now) {
+    if (!document.hidden && (!paused || needsDraw)) {
+      if (!paused && previous !== null) pet.update(Math.min(0.05, (now - previous) / 1000));
+      previous = now;
+      ctx.drawImage(room, 0, 0);
+      drawBowl(bowls.food.x, false, false);
+      drawBowl(bowls.water.x, true, false);
+      drawCat(images, rig, pet.appearance());
+      drawBowl(bowls.food.x, false, true);
+      drawBowl(bowls.water.x, true, true);
+      if (lastKind !== pet.state.kind) {
+        lastKind = pet.state.kind;
+        status.textContent = stateText[lastKind];
+      }
+      needsDraw = false;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+start().catch(error => {
+  status.textContent = 'No se pudo abrir la habitación.';
+  console.error(error);
+});
