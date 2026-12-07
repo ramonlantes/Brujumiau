@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Ajuste de contorno al acercarse al cuenco
+
+- Registro local de cola, cabeza y hombro durante el enlace a la ilustración original. La malla conserva el apoyo de las patas.
+
 ## Revisión de la transición al cuenco de v0.5
 
 - Ajuste de cabeza, cuello y postura antes de pasar al primer fotograma de alimentación. Apoyos fijos durante el enlace y GIF comparativos de comida y bebida.

@@ -229,14 +229,82 @@ export function drawRig(ctx, rig, pose) {
     layer => drawSeatedBody(layer, rig, pose));
 }
 
+// Landmarks are in stage pixels relative to the cat: rig contour, feed-0
+// contour, and influence radius. They follow the silhouette above the paws.
+const mealLandmarks = [
+  [[-122, 160], [-112, 157], 31], [[-100, 177], [-83, 177], 25],
+  [[-146, 192], [-148, 193], 28], [[-113, 197], [-108, 204], 24],
+  [[-80, 226], [-94, 238], 29], [[-56, 233], [-54, 222], 43],
+  [[-106, 259], [-119, 269], 39], [[22, 135], [7, 152], 30],
+  [[80, 133], [74, 135], 25], [[91, 197], [89, 198], 24],
+  [[125, 207], [124, 198], 28], [[74, 251], [85, 249], 29],
+  [[11, 235], [18, 232], 33], [[22, 253], [37, 253], 33],
+  [[47, 286], [54, 289], 28]
+];
+
+export function mealContourOffset(x, y, fromStanding) {
+  let total = 0.15;
+  let dx = 0;
+  let dy = 0;
+  for (const [rig, standing, radius] of mealLandmarks) {
+    const [from, to] = fromStanding ? [standing, rig] : [rig, standing];
+    const distance = ((x - from[0]) ** 2 + (y - from[1]) ** 2) / radius ** 2;
+    const influence = Math.exp(-2.2 * distance);
+    total += influence;
+    dx += influence * (to[0] - from[0]);
+    dy += influence * (to[1] - from[1]);
+  }
+  const upperBody = 1 - weight(y, 305, 13);
+  return [dx * upperBody / total, dy * upperBody / total];
+}
+
+let mealCutout;
+const mealMesh = makeMesh([-161, 112, 144, 349]);
+const mealOffsets = [false, true].map(fromStanding =>
+  mealMesh.points.map(([x, y]) => mealContourOffset(x, y, fromStanding)));
+
+function drawMealContour(layer, pose, fromStanding, amount, paint) {
+  if (!mealCutout) {
+    const canvas = document.createElement('canvas');
+    canvas.width = layer.canvas.width;
+    canvas.height = layer.canvas.height;
+    mealCutout = canvas.getContext('2d');
+  }
+  mealCutout.clearRect(0, 0, mealCutout.canvas.width, mealCutout.canvas.height);
+  paint(mealCutout);
+  const source = mealMesh.points.map(([x, y]) => [pose.x + x * pose.facing, y]);
+  const offsets = mealOffsets[Number(fromStanding)];
+  const target = source.map(([x, y], i) => [
+    x + offsets[i][0] * amount * pose.facing, y + offsets[i][1] * amount
+  ]);
+  if (pose.facing === 1) {
+    for (const triangle of mealMesh.triangles) {
+      meshTriangle(layer, mealCutout.canvas, triangle.map(i => source[i]), triangle.map(i => target[i]));
+    }
+  } else {
+    // Restore the grid's left-to-right winding for the mirrored projection.
+    for (let i = 0; i < mealMesh.triangles.length; i += 2) {
+      const [a, b, d] = mealMesh.triangles[i];
+      const c = mealMesh.triangles[i + 1][2];
+      for (const triangle of [[b, a, c], [b, c, d]]) {
+        meshTriangle(layer, mealCutout.canvas, triangle.map(index => source[index]),
+          triangle.map(index => target[index]));
+      }
+    }
+  }
+}
+
 export function drawMealBridge(ctx, rig, pose, standing) {
-  composeRig(ctx, pose.mealBridge, layer => drawRig(layer, rig, pose), layer => {
-    layer.save();
-    layer.translate(pose.x, FLOOR);
-    layer.scale(pose.facing * SCALE, SCALE);
-    layer.drawImage(standing, -standing.width / 2, -GROUND);
-    layer.restore();
-  });
+  const phase = pose.mealBridge;
+  composeRig(ctx, phase, layer => drawMealContour(layer, pose, false, phase,
+    cutout => drawArticulatedRig(cutout, rig, pose)), layer =>
+    drawMealContour(layer, pose, true, 1 - phase, cutout => {
+      cutout.save();
+      cutout.translate(pose.x, FLOOR);
+      cutout.scale(pose.facing * SCALE, SCALE);
+      cutout.drawImage(standing, -standing.width / 2, -GROUND);
+      cutout.restore();
+    }));
 }
 
 function composeRig(ctx, opacity, drawBefore, drawAfter) {

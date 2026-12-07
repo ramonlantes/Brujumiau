@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mealContourOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -105,5 +106,18 @@ test('La transición al cuenco mantiene fijos el cuenco y los apoyos durante el 
     const meal = track.filter(frame => frame.phase === 'Come' || frame.phase === 'Bebe');
     assert.ok(meal.every(frame => frame.sprite === 'feed-5'));
     assert.equal(meal.some(frame => frame.lap > 0), clip === 'drink');
+  }
+});
+
+test('La corrección del contorno actúa sobre oreja y cola y se anula en los apoyos', () => {
+  const ear = mealContourOffset(22, 135, false);
+  assert.ok(ear[0] < -7 && ear[1] > 8);
+  const inverseEar = mealContourOffset(7, 152, true);
+  assert.ok(inverseEar[0] > 7 && inverseEar[1] < -8);
+  assert.ok(mealContourOffset(-100, 177, false)[0] > 7);
+  for (const x of [-145, -65, 0, 76, 125]) {
+    for (const fromStanding of [false, true]) {
+      assert.ok(mealContourOffset(x, 333, fromStanding).every(value => value === 0));
+    }
   }
 });
