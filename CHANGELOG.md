@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## v0.5
+
+- Láminas originales y recortes PNG de piezas y poses con alfa limpio.
+- Rig por capas sobre los mismos apoyos de v0.4. Selector de comparación y HTML anterior conservado.
+- Giro con vistas frontal y de tres cuartos, transición a sentado y seis GIF de revisión.
+- Aproximación con el rig nuevo y animaciones ya aceptadas al comer, beber, parpadear y mover la cabeza.
+
 ## v0.4
 
 - Marcha de cuatro patas con apoyo fijo, adelanto escalonado, flexión de articulaciones y aceleración y frenado progresivos.

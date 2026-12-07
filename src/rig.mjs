@@ -175,6 +175,7 @@ function limb(ctx, leg, foot, pose) {
 
 export function drawRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
+  const hipFold = rig.layered ? 1.15 : 1;
   ctx.save();
   ctx.translate(pose.x, FLOOR);
   ctx.scale(pose.facing * SCALE, SCALE);
@@ -184,19 +185,122 @@ export function drawRig(ctx, rig, pose) {
   ctx.clip();
   rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + 43 * sit, y: 178 + pose.hip.y + 48 * sit }, pose.tail - 0.43 * sit);
   for (const [index, leg] of rig.legs.entries()) {
-    if (!leg.near) limb(ctx, leg, pose.feet[index], pose);
+    if (!leg.near || (rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   ctx.save();
   // Shoulder and hip both drive the torso tilt. It stays behind the limbs.
   ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit);
-  ctx.transform(1 - 0.19 * sit, (pose.shoulder.y - pose.hip.y - 44 * sit) / 170, 0, 1, 0, 0);
+  ctx.transform(1 - 0.19 * hipFold * sit, (pose.shoulder.y - pose.hip.y - 44 * hipFold * sit) / 170, 0, 1, 0, 0);
   ctx.drawImage(rig.torso, -294, -193);
   ctx.restore();
   for (const [index, leg] of rig.legs.entries()) {
-    if (leg.near) limb(ctx, leg, pose.feet[index], pose);
+    if (leg.near && !(rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   rotated(ctx, rig.head, [309, 182], {
     x: 309 + pose.shoulder.x, y: 182 + pose.shoulder.y + 10 * sit
   }, pose.head + 0.06 * sit);
+  ctx.restore();
+}
+
+// Register both cutout segments in the same bind pose as the v0.4 solver.
+// The lower piece is mirrored so the toes point towards the head.
+function registerSegment(ctx, image, sourceStart, sourceEnd, start, end, width, mirror = false) {
+  const x = fraction => image.width * (mirror ? 1 - fraction : fraction);
+  const a = [x(sourceStart[0]), image.height * sourceStart[1]];
+  const b = [x(sourceEnd[0]), image.height * sourceEnd[1]];
+  // Preserve horizontal paw contours when the reference segments lean.
+  const scaleX = (mirror ? -1 : 1) * width / image.width;
+  const scaleY = (end[1] - start[1]) / (b[1] - a[1]);
+  const lean = (end[0] - start[0] - scaleX * (b[0] - a[0])) / (b[1] - a[1]);
+  ctx.save();
+  if (mirror) {
+    ctx.beginPath();
+    ctx.rect(0, 0, 486, end[1] + 0.55);
+    ctx.clip();
+  }
+  ctx.transform(scaleX, 0, lean, scaleY,
+    start[0] - scaleX * a[0] - lean * a[1], start[1] - scaleY * a[1]);
+  ctx.drawImage(image, 0, 0);
+  ctx.restore();
+  if (!mirror) return;
+  // Below the ankle, the sole keeps the original horizontal section.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, end[1], 486, 337 - end[1]);
+  ctx.clip();
+  ctx.transform(scaleX, 0, 0, Math.abs(scaleX), end[0] - scaleX * b[0],
+    end[1] - Math.abs(scaleX) * b[1]);
+  ctx.drawImage(image, 0, 0);
+  ctx.restore();
+}
+
+function registeredLayer(paint) {
+  const layer = document.createElement('canvas');
+  layer.width = 486;
+  layer.height = 337;
+  paint(layer.getContext('2d'));
+  return layer;
+}
+
+export const characterAssets = [
+  'part-head-side', 'part-torso', 'part-tail-curve',
+  ...['front', 'hind'].flatMap(kind =>
+    ['upper', 'lower'].flatMap(segment =>
+      ['near', 'far'].map(side => `part-${kind}-${segment}-${side}`))),
+  'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front', 'pose-sit-side'
+];
+
+export function makeCharacterRig(images) {
+  const head = registeredLayer(ctx => ctx.drawImage(images['part-head-side'], 247, 20, 200, 185));
+  const torso = registeredLayer(ctx => ctx.drawImage(images['part-torso'], 78, 159, 258, 105));
+  const tail = registeredLayer(ctx => {
+    ctx.translate(132, 199);
+    ctx.scale(-1, 1);
+    ctx.drawImage(images['part-tail-curve'], -8, -119, 115, 135);
+  });
+  const legs = parts.map(leg => {
+    const kind = leg.id.startsWith('delantera') ? 'front' : 'hind';
+    const side = leg.near ? 'near' : 'far';
+    const upper = images[`part-${kind}-upper-${side}`];
+    const lower = images[`part-${kind}-lower-${side}`];
+    const image = registeredLayer(ctx => {
+      if (!leg.near) ctx.filter = 'brightness(0.82) saturate(0.89)';
+      registerSegment(ctx, lower, [0.64, 0.12], [0.63, 0.66], leg.knee, leg.ankle,
+        kind === 'front' ? 45 : 49, true);
+      registerSegment(ctx, upper, [0.56, 0.16], [0.45, 0.84], leg.root, leg.knee,
+        kind === 'front' ? 53 : 69);
+    });
+    const data = image.getContext('2d').getImageData(0, 0, image.width, image.height).data;
+    const bounds = [image.width, image.height, 0, 0];
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        if (data[(y * image.width + x) * 4 + 3] < 2) continue;
+        bounds[0] = Math.min(bounds[0], x);
+        bounds[1] = Math.min(bounds[1], y);
+        bounds[2] = Math.max(bounds[2], x + 1);
+        bounds[3] = Math.max(bounds[3], y + 1);
+      }
+    }
+    return { ...leg, image, mesh: makeMesh(bounds), floor: bounds[3] };
+  });
+  return { head, torso, tail, legs, layered: true };
+}
+
+// Registrations use chest/hip balance and ground contact rather than crop centers.
+const viewAnchors = {
+  'stand-side': [0.51, 201],
+  'stand-quarter': [0.45, 196],
+  'stand-front': [0.46, 201],
+  'sit-side': [0.49, 193]
+};
+
+export function drawCharacterView(ctx, images, pose, view) {
+  const image = images['pose-' + view];
+  const [anchor, height] = viewAnchors[view];
+  const width = height * image.width / image.height;
+  ctx.save();
+  ctx.translate(pose.x, FLOOR);
+  ctx.scale(view === 'stand-front' ? 1 : pose.facing, 1);
+  ctx.drawImage(image, -width * anchor, -height, width, height);
   ctx.restore();
 }

@@ -6,7 +6,23 @@ const offsets = Object.fromEntries(parts.map(leg => [leg.id, (leg.home - AX) * S
 const clamp = t => Math.max(0, Math.min(1, t));
 const ease = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const blend = (from, to, phase) => from + (to - from) * phase;
-const active = ['left', 'right', 'rise', 'halt', 'eat', 'drink', 'auto', 'play'];
+const active = ['left', 'right', 'rise', 'halt', 'halt-sit', 'turn', 'eat', 'drink', 'auto', 'play'];
+
+export function pivotPose(base, progress) {
+  const facing = progress < 0.5 ? base.facing : -base.facing;
+  const frontality = 1 - Math.abs(2 * progress - 1);
+  const view = frontality > 0.81 ? 'stand-front' : frontality > 0.31 ? 'stand-quarter' :
+    frontality > 0.13 ? 'stand-side' : null;
+  const feet = base.feet.map((foot, index) => {
+    const u = ease((progress - index * 0.19) / 0.36);
+    return {
+      ...foot,
+      x: blend(foot.x, base.x - offsets[foot.id] * base.facing, u),
+      height: u === 1 ? 0 : 7 * Math.sin(Math.PI * u) ** 2
+    };
+  });
+  return { ...base, facing, view, feet };
+}
 
 function createTrack(x) {
   const cat = new Locomocion({ x, stride: 74, lift: 12, offsets });
@@ -26,6 +42,18 @@ function createTrack(x) {
       const phase = count++ < 35 ? 'Inicia la marcha' : 'Camina';
       samples.push({ rig: cat.update(1 / HZ), phase, prop });
     }
+  }
+
+  function turn() {
+    const base = cat.pose();
+    const nextFacing = -base.facing;
+    append(1.05, u => ({
+      rig: pivotPose(base, u),
+      phase: 'Gira cambiando los apoyos'
+    }));
+    cat.facing = nextFacing;
+    for (const foot of cat.feet) foot.x = cat.x + foot.offset * nextFacing;
+    still(0.2, 'Completa el giro');
   }
 
   function seated(pose, amount) {
@@ -104,7 +132,7 @@ function createTrack(x) {
     }));
   }
 
-  return { samples, still, walk, rise, feed, sit, append };
+  return { samples, still, walk, rise, feed, sit, append, turn };
 }
 
 export function makeTracks() {
@@ -125,6 +153,12 @@ export function makeTracks() {
       const type = clip === 'drink' ? 'water' : 'food';
       track.feed(type, 377);
       track.sit({ type, x: 377 + (439 - AX) * SCALE });
+    } else if (clip === 'turn') {
+      track.still(0.34, 'De pie');
+      track.walk(370);
+      track.turn();
+      track.walk(190);
+      track.still(0.55, 'Se detiene');
     } else if (clip === 'play') {
       const ball = { type: 'ball', x: 510 };
       track.still(0.8, 'Observa el ovillo', { prop: ball });
@@ -133,8 +167,9 @@ export function makeTracks() {
     } else {
       if (clip === 'rise') track.rise();
       else track.still(0.55, 'De pie');
-      track.walk(520, undefined, clip === 'halt' ? 215 : undefined);
+      track.walk(520, undefined, (clip === 'halt' || clip === 'halt-sit') ? 215 : undefined);
       track.still(0.55, 'Se detiene');
+      if (clip === 'halt-sit') track.sit();
     }
     tracks[clip] = track.samples;
   }

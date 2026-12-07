@@ -43,3 +43,28 @@ test('Los cuencos conservan su posición durante la actividad y la secuencia com
   assert.ok(tracks.auto.findIndex(frame => frame.phase === 'Come') <
     tracks.auto.findIndex(frame => frame.phase === 'Bebe'));
 });
+
+test('El giro recorre ambos cuartos y el frente antes de invertir la marcha', () => {
+  const turn = tracks.turn.filter(frame => frame.phase === 'Gira cambiando los apoyos');
+  const views = turn.map(frame => frame.rig.view);
+  for (const view of ['stand-side', 'stand-quarter', 'stand-front']) assert.ok(views.includes(view));
+  assert.equal(turn[0].rig.facing, 1);
+  assert.equal(turn.at(-1).rig.facing, -1);
+  assert.ok(turn.every(frame => frame.rig.x === turn[0].rig.x));
+  for (let frame = 1; frame < turn.length; frame++) {
+    for (const [index, foot] of turn[frame].rig.feet.entries()) {
+      const previous = turn[frame - 1].rig.feet[index];
+      if (!previous.height && !foot.height) assert.equal(previous.x, foot.x);
+    }
+  }
+  assert.equal(tracks.turn.at(-1).rig.x, 190);
+});
+
+test('El freno conserva el destino mientras cambia a sentado', () => {
+  const track = tracks['halt-sit'];
+  const sitting = track.filter(frame => frame.phase === 'Se sienta' || frame.phase === 'Descansa');
+  assert.ok(sitting.length > 0);
+  assert.ok(sitting.every(frame => !frame.rig.moving && frame.rig.x === sitting[0].rig.x));
+  assert.equal(sitting.at(-1).rig.sit, 1);
+  assert.ok(sitting.at(-1).rig.feet.every(foot => foot.height < 1e-10));
+});

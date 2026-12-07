@@ -4,9 +4,9 @@ const path = require('node:path');
 const { chromium, devices } = require('playwright');
 
 const root = path.resolve(__dirname, '..');
-const framesRoot = process.env.BRUJUMIAU_FRAMES || '/tmp/brujumiau-capture';
+const framesRoot = process.env.BRUJUMIAU_FRAMES || '/tmp/brujumiau-v05-capture';
 const origin = process.env.BRUJUMIAU_URL || 'http://localhost:3000';
-const runCases = ['left', 'right', 'rise', 'halt', 'eat', 'drink', 'auto', 'walk', 'head', 'blink'];
+const runCases = ['left', 'right', 'rise', 'halt', 'halt-sit', 'turn', 'eat', 'drink', 'auto', 'walk', 'head', 'blink'];
 const read = file => fs.readFile(path.join(root, file), 'utf8');
 
 async function seek(page, value, capture = false) {
@@ -28,6 +28,22 @@ async function verify(page) {
     assert.ok((await page.locator('#phase').textContent()).trim());
   }
   await page.locator('[data-clip="right"]').click();
+  await seek(page, 400);
+  const a = await seek(page, 400, true);
+  await page.locator('#rig-version').selectOption('old');
+  assert.equal(await page.locator('#scrub').inputValue(), '400');
+  assert.notEqual(await seek(page, 400, true), a);
+  await page.locator('#rig-version').selectOption('new');
+  assert.equal(await seek(page, 400, true), a);
+  for (const [clip, position] of [['eat', 530], ['drink', 530], ['head', 400], ['blink', 350]]) {
+    await page.locator(`[data-clip="${clip}"]`).click();
+    const frame = await seek(page, position, true);
+    await page.locator('#rig-version').selectOption('old');
+    assert.equal(await seek(page, position, true), frame);
+    await page.locator('#rig-version').selectOption('new');
+  }
+  await page.locator('[data-clip="right"]').click();
+  await page.locator('#restart').click();
   await page.locator('#speed').fill('0.5');
   assert.match(await page.locator('#speedLabel').textContent(), /0,5/);
   await toggle.click();
@@ -44,7 +60,7 @@ async function verify(page) {
 }
 
 async function capture(page) {
-  for (const clip of ['right', 'eat', 'drink', 'auto']) {
+  for (const clip of ['right', 'rise', 'turn', 'eat', 'drink', 'halt-sit']) {
     const directory = path.join(framesRoot, clip);
     await fs.mkdir(directory, { recursive: true });
     await page.locator(`[data-clip="${clip}"]`).click();
@@ -86,7 +102,7 @@ async function main() {
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
     record(standalone);
-    await standalone.setContent(await read('Brujumiau-v04.html'));
+    await standalone.setContent(await read('Brujumiau-v05.html'));
     await verify(standalone);
     assert.deepEqual(requests, []);
     assert.ok(await standalone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
