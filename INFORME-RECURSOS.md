@@ -21,14 +21,14 @@ La cabeza se articula en el cuello (309, 182), el torso en el hombro (294, 193) 
 
 ## Verificación
 
-- Trece pruebas de Node.js cubren los apoyos y el frenado de v0.4, la inversión de marcha y el reposo sentado.
+- Catorce pruebas de Node.js cubren los apoyos y el frenado de v0.4, la inversión de marcha y el reposo sentado.
 - Las pruebas de Chromium validan el selector de esqueletos sobre el mismo instante, reproducción, pausa, velocidad, evaluación, el laboratorio modular y el HTML autónomo sin red con perfil Pixel 7 emulado. También comparan los fotogramas de comer, beber, cabeza y parpadeo con ambos esqueletos.
 - Los seis GIF provienen de muestras del lienzo real a 20 fps. Queda pendiente la prueba de apertura local en un Android físico.
 
 ## Revisión artística pendiente
 
 - El giro usa poses laterales, de tres cuartos y frontales registradas al suelo. Los apoyos se recolocan durante el giro y enlazan con el mismo motor de marcha. Las ilustraciones de las vistas intermedias son fijas, En la revisión del giro, las vistas contiguas se interpolan con sus anclajes en el suelo. El solape puede dejar un doble contorno breve y el apoyo calculado no mueve individualmente las patas dibujadas dentro de esas vistas. Para una rotación continua hacen falta poses intermedias adicionales o piezas independientes también en vistas frontal y de tres cuartos.
-- El sentado recoloca los apoyos de forma escalonada antes de transferir el peso a la cadera. El último tramo enlaza el esqueleto con el torso y la cola de la referencia lateral sentada, conservando la cabeza articulada. Puede apreciarse un doble contorno breve en el enlace, especialmente en la cola. Las patas de la pose final forman parte de la ilustración.
+- El sentado recoloca los apoyos de forma escalonada antes de transferir el peso a la cadera. El último tramo enlaza el esqueleto con el torso y la cola de la referencia lateral sentada, conservando la cabeza articulada. El registro local aproxima la posición de cola y cadera al sentarse y al levantarse. Todavía puede verse un breve solape de líneas interiores en la zona de la cadera. Las patas de la pose final forman parte de la ilustración.
 - Las uniones de muslo y pierna todavía muestran líneas de contorno en flexiones amplias. Harían falta extremos de unión con color y volumen continuos, sin contorno en el tramo oculto.
 - Después de acercarse al cuenco, el esqueleto nuevo prepara la posición de cabeza y cuello y enlaza con la primera ilustración original mientras los apoyos y el cuenco permanecen fijos. Se conservan el descenso, la mandíbula y los lamidos. El registro local aproxima los contornos de cola, cabeza y hombro antes de mezclar ambas ilustraciones. Todavía puede verse un leve solape en las líneas interiores donde difiere el dibujo.
 

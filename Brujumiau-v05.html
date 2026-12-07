@@ -355,7 +355,7 @@ function limb(ctx, leg, foot, pose) {
 function drawArticulatedRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
   const hipFold = rig.layered ? 1.22 : 1;
-  const hipCompression = rig.seatedBody ? 0.35 : 0.19 * hipFold;
+  const hipCompression = rig.seatedBody ? 0.52 : 0.19 * hipFold;
   const approach = rig.layered ? pose.mealApproach || 0 : 0;
   ctx.save();
   ctx.translate(pose.x, FLOOR);
@@ -364,8 +364,8 @@ function drawArticulatedRig(ctx, rig, pose) {
   ctx.beginPath();
   ctx.rect(-240, -100, 960, GROUND + 101);
   ctx.clip();
-  const tailX = rig.seatedBody ? 90 : 43;
-  const tailY = rig.seatedBody ? 69 : 48;
+  const tailX = rig.seatedBody ? 150 : 43;
+  const tailY = rig.seatedBody ? 105 : 48;
   rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit - 7 * approach,
     y: 178 + pose.hip.y + tailY * sit - 25 * approach }, pose.tail - 0.43 * sit);
   for (const [index, leg] of rig.legs.entries()) {
@@ -404,8 +404,10 @@ function drawRig(ctx, rig, pose) {
   if (seat === 1) return drawSeatedBody(ctx, rig, pose);
 
   const opacity = seat * seat * (3 - 2 * seat);
-  composeRig(ctx, opacity, layer => drawArticulatedRig(layer, rig, pose),
-    layer => drawSeatedBody(layer, rig, pose));
+  composeRig(ctx, opacity, layer => drawRegisteredContour(layer, pose, seatOffsets[0], opacity,
+    cutout => drawArticulatedRig(cutout, rig, pose)), layer =>
+    drawRegisteredContour(layer, pose, seatOffsets[1], 1 - opacity,
+      cutout => drawSeatedBody(cutout, rig, pose)));
 }
 
 // Landmarks are in stage pixels relative to the cat: rig contour, feed-0
@@ -421,12 +423,29 @@ const mealLandmarks = [
   [[47, 286], [54, 289], 28]
 ];
 
+const seatLandmarks = [
+  [[-49, 243], [-17, 249], 33], [[-68, 267], [-40, 273], 28],
+  [[-52, 298], [-27, 309], 29], [[-37, 286], [-2, 283], 39],
+  [[-23, 308], [4, 313], 28], [[17, 280], [44, 282], 27],
+  [[44, 286], [66, 286], 27]
+];
+
+function seatContourOffset(x, y, fromSeated) {
+  const offset = contourOffset(seatLandmarks, x, y, fromSeated);
+  const belowHead = weight(y, 263, 16);
+  return offset.map(value => value * belowHead);
+}
+
 function mealContourOffset(x, y, fromStanding) {
+  return contourOffset(mealLandmarks, x, y, fromStanding);
+}
+
+function contourOffset(landmarks, x, y, fromDrawing) {
   let total = 0.15;
   let dx = 0;
   let dy = 0;
-  for (const [rig, standing, radius] of mealLandmarks) {
-    const [from, to] = fromStanding ? [standing, rig] : [rig, standing];
+  for (const [rig, drawing, radius] of landmarks) {
+    const [from, to] = fromDrawing ? [drawing, rig] : [rig, drawing];
     const distance = ((x - from[0]) ** 2 + (y - from[1]) ** 2) / radius ** 2;
     const influence = Math.exp(-2.2 * distance);
     total += influence;
@@ -437,36 +456,37 @@ function mealContourOffset(x, y, fromStanding) {
   return [dx * upperBody / total, dy * upperBody / total];
 }
 
-let mealCutout;
-const mealMesh = makeMesh([-161, 112, 144, 349]);
-const mealOffsets = [false, true].map(fromStanding =>
-  mealMesh.points.map(([x, y]) => mealContourOffset(x, y, fromStanding)));
+let contourCutout;
+const contourMesh = makeMesh([-161, 112, 144, 349]);
+const mealOffsets = [false, true].map(reverse =>
+  contourMesh.points.map(([x, y]) => mealContourOffset(x, y, reverse)));
+const seatOffsets = [false, true].map(reverse =>
+  contourMesh.points.map(([x, y]) => seatContourOffset(x, y, reverse)));
 
-function drawMealContour(layer, pose, fromStanding, amount, paint) {
-  if (!mealCutout) {
+function drawRegisteredContour(layer, pose, offsets, amount, paint) {
+  if (!contourCutout) {
     const canvas = document.createElement('canvas');
     canvas.width = layer.canvas.width;
     canvas.height = layer.canvas.height;
-    mealCutout = canvas.getContext('2d');
+    contourCutout = canvas.getContext('2d');
   }
-  mealCutout.clearRect(0, 0, mealCutout.canvas.width, mealCutout.canvas.height);
-  paint(mealCutout);
-  const source = mealMesh.points.map(([x, y]) => [pose.x + x * pose.facing, y]);
-  const offsets = mealOffsets[Number(fromStanding)];
+  contourCutout.clearRect(0, 0, contourCutout.canvas.width, contourCutout.canvas.height);
+  paint(contourCutout);
+  const source = contourMesh.points.map(([x, y]) => [pose.x + x * pose.facing, y]);
   const target = source.map(([x, y], i) => [
     x + offsets[i][0] * amount * pose.facing, y + offsets[i][1] * amount
   ]);
   if (pose.facing === 1) {
-    for (const triangle of mealMesh.triangles) {
-      meshTriangle(layer, mealCutout.canvas, triangle.map(i => source[i]), triangle.map(i => target[i]));
+    for (const triangle of contourMesh.triangles) {
+      meshTriangle(layer, contourCutout.canvas, triangle.map(i => source[i]), triangle.map(i => target[i]));
     }
   } else {
     // Restore the grid's left-to-right winding for the mirrored projection.
-    for (let i = 0; i < mealMesh.triangles.length; i += 2) {
-      const [a, b, d] = mealMesh.triangles[i];
-      const c = mealMesh.triangles[i + 1][2];
+    for (let i = 0; i < contourMesh.triangles.length; i += 2) {
+      const [a, b, d] = contourMesh.triangles[i];
+      const c = contourMesh.triangles[i + 1][2];
       for (const triangle of [[b, a, c], [b, c, d]]) {
-        meshTriangle(layer, mealCutout.canvas, triangle.map(index => source[index]),
+        meshTriangle(layer, contourCutout.canvas, triangle.map(index => source[index]),
           triangle.map(index => target[index]));
       }
     }
@@ -475,9 +495,9 @@ function drawMealContour(layer, pose, fromStanding, amount, paint) {
 
 function drawMealBridge(ctx, rig, pose, standing) {
   const phase = pose.mealBridge;
-  composeRig(ctx, phase, layer => drawMealContour(layer, pose, false, phase,
+  composeRig(ctx, phase, layer => drawRegisteredContour(layer, pose, mealOffsets[0], phase,
     cutout => drawArticulatedRig(cutout, rig, pose)), layer =>
-    drawMealContour(layer, pose, true, 1 - phase, cutout => {
+    drawRegisteredContour(layer, pose, mealOffsets[1], 1 - phase, cutout => {
       cutout.save();
       cutout.translate(pose.x, FLOOR);
       cutout.scale(pose.facing * SCALE, SCALE);
@@ -666,7 +686,7 @@ function getTurnCutout(buffer) {
   return turnCutout.getContext('2d');
 }
 
-return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, mealContourOffset, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
+return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, seatContourOffset, mealContourOffset, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
 })();
 modules["secuencias"] = (() => {
 const {Locomocion} = modules["locomocion"];

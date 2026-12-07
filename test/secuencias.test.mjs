@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mealContourOffset } from '../src/rig.mjs';
+import { mealContourOffset, seatContourOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -118,6 +118,16 @@ test('La corrección del contorno actúa sobre oreja y cola y se anula en los ap
   for (const x of [-145, -65, 0, 76, 125]) {
     for (const fromStanding of [false, true]) {
       assert.ok(mealContourOffset(x, 333, fromStanding).every(value => value === 0));
+    }
+  }
+});
+
+test('El registro del sentado aproxima cola y torso sin deformar la cabeza ni las pisadas', () => {
+  assert.ok(seatContourOffset(-68, 267, false)[0] > 15);
+  assert.ok(seatContourOffset(-40, 273, true)[0] < -15);
+  for (const point of [[-25, 333], [72, 333], [50, 223], [105, 195]]) {
+    for (const reverse of [false, true]) {
+      assert.ok(seatContourOffset(...point, reverse).every(value => value === 0));
     }
   }
 });

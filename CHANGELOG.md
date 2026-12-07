@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Ajuste de contorno al sentarse y levantarse
+
+- Acerca la cola y la cadera al contorno lateral sentado. Conserva la cabeza y los apoyos durante el enlace.
+
 ## Ajuste de contorno al acercarse al cuenco
 
 - Registro local de cola, cabeza y hombro durante el enlace a la ilustración original. La malla conserva el apoyo de las patas.
