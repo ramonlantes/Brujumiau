@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Ajuste de la vista frontal en el giro
+
+- La cabeza acompaña el paso entre tres cuartos y frente mientras la corrección se desvanece antes de llegar al suelo.
+
 ## Ajuste de perfil a tres cuartos en el giro
 
 - Registro local de cabeza, lomo y cola en ambos perfiles del giro, con las suelas fijas y un GIF de comparación.

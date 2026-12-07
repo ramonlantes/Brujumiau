@@ -439,6 +439,14 @@ const turnProfileLandmarks = [
   [[51, 269], [62, 271], 29]
 ];
 
+function turnFrontOffset(x, y, fromFront) {
+  // The head leads the turn. Fade the horizontal shift down the chest so
+  // the change in perspective does not carry the soles along with the face.
+  const aboveFeet = 1 - weight(y, 266, 51);
+  const towardsFace = fromFront ? 1 : weight(x, 6, 79);
+  return [(fromFront ? 55 : -55) * aboveFeet * towardsFace, 0];
+}
+
 function turnProfileOffset(x, y, fromQuarter) {
   return contourOffset(turnProfileLandmarks, x, y, fromQuarter);
 }
@@ -477,6 +485,8 @@ const seatOffsets = [false, true].map(reverse =>
   contourMesh.points.map(([x, y]) => seatContourOffset(x, y, reverse)));
 const turnProfileOffsets = [false, true].map(reverse =>
   contourMesh.points.map(([x, y]) => turnProfileOffset(x, y, reverse)));
+const turnFrontOffsets = [false, true].map(reverse =>
+  contourMesh.points.map(([x, y]) => turnFrontOffset(x, y, reverse)));
 
 function drawRegisteredContour(layer, pose, offsets, amount, paint) {
   if (!contourCutout) {
@@ -643,7 +653,7 @@ function makeCharacterRig(images) {
 const viewAnchors = {
   'stand-side': [0.51, 201],
   'stand-quarter': [0.45, 196],
-  'stand-front': [0.46, 201],
+  'stand-front': [0.30, 201],
   'sit-side': [0.49, 193]
 };
 
@@ -671,6 +681,16 @@ function drawCharacterTurn(ctx, images, rig, pose) {
         cutout => drawCharacterView(cutout, images, oriented, side.view)),
       layer => drawRegisteredContour(layer, oriented, turnProfileOffsets[1], 1 - phase,
         cutout => drawCharacterView(cutout, images, oriented, quarter.view)));
+  }
+  const front = pose.turn.find(layer => layer.view === 'stand-front');
+  if (quarter && front) {
+    const oriented = { ...pose, facing: quarter.facing };
+    const phase = front.opacity;
+    return composeRig(ctx, phase,
+      layer => drawRegisteredContour(layer, oriented, turnFrontOffsets[0], phase,
+        cutout => drawCharacterView(cutout, images, oriented, quarter.view)),
+      layer => drawRegisteredContour(layer, oriented, turnFrontOffsets[1], 1 - phase,
+        cutout => drawCharacterView(cutout, images, oriented, front.view)));
   }
   if (!turnBuffer) {
     turnBuffer = document.createElement('canvas');
@@ -712,7 +732,7 @@ function getTurnCutout(buffer) {
   return turnCutout.getContext('2d');
 }
 
-return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, turnProfileOffset, seatContourOffset, mealContourOffset, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
+return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, turnFrontOffset, turnProfileOffset, seatContourOffset, mealContourOffset, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
 })();
 modules["secuencias"] = (() => {
 const {Locomocion} = modules["locomocion"];

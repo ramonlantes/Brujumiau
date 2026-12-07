@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mealContourOffset, seatContourOffset, turnProfileOffset } from '../src/rig.mjs';
+import { mealContourOffset, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -140,4 +140,12 @@ test('El registro de perfil a tres cuartos aproxima la cola y mantiene las suela
     assert.ok(turnProfileOffset(-62, 330, reverse).every(value => value === 0));
     assert.ok(turnProfileOffset(31, 333, reverse).every(value => value === 0));
   }
+});
+
+test('La vista frontal acompaña el giro de la cabeza sin arrastrar cola ni apoyos', () => {
+  assert.ok(turnFrontOffset(86, 185, false)[0] < -48);
+  assert.ok(turnFrontOffset(0, 185, true)[0] > 48);
+  assert.ok(Math.abs(turnFrontOffset(-69, 185, false)[0]) < 2);
+  assert.ok(turnFrontOffset(35, 332, false).every(value => value === 0));
+  assert.ok(turnFrontOffset(35, 332, true).every(value => value === 0));
 });
