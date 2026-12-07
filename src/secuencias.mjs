@@ -6,7 +6,41 @@ const offsets = Object.fromEntries(parts.map(leg => [leg.id, (leg.home - AX) * S
 const clamp = t => Math.max(0, Math.min(1, t));
 const ease = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const blend = (from, to, phase) => from + (to - from) * phase;
-const active = ['left', 'right', 'rise', 'halt', 'eat', 'drink', 'auto', 'play'];
+const active = ['left', 'right', 'rise', 'halt', 'halt-sit', 'turn', 'eat', 'drink', 'auto', 'play'];
+
+const turnViews = [
+  { at: 0, view: null, direction: 1 },
+  { at: 0.13, view: 'stand-side', direction: 1 },
+  { at: 0.32, view: 'stand-quarter', direction: 1 },
+  { at: 0.50, view: 'stand-front', direction: 1 },
+  { at: 0.68, view: 'stand-quarter', direction: -1 },
+  { at: 0.87, view: 'stand-side', direction: -1 },
+  { at: 1, view: null, direction: -1 }
+];
+
+export function turnLayers(progress, facing) {
+  const phase = clamp(progress);
+  const end = turnViews.findIndex((key, index) => index > 0 && phase <= key.at);
+  const a = turnViews[end - 1];
+  const b = turnViews[end];
+  const weight = ease((phase - a.at) / (b.at - a.at));
+  return [[a, 1 - weight], [b, weight]].map(([key, opacity]) => ({
+    view: key.view, facing: key.direction * facing, opacity
+  })).filter(layer => layer.opacity > 0);
+}
+
+export function pivotPose(base, progress) {
+  const facing = progress < 0.5 ? base.facing : -base.facing;
+  const feet = base.feet.map((foot, index) => {
+    const u = ease((progress - index * 0.19) / 0.36);
+    return {
+      ...foot,
+      x: blend(foot.x, base.x - offsets[foot.id] * base.facing, u),
+      height: u === 1 ? 0 : 7 * Math.sin(Math.PI * u) ** 2
+    };
+  });
+  return { ...base, facing, turn: turnLayers(progress, base.facing), feet };
+}
 
 function createTrack(x) {
   const cat = new Locomocion({ x, stride: 74, lift: 12, offsets });
@@ -28,13 +62,30 @@ function createTrack(x) {
     }
   }
 
+  function turn() {
+    const base = cat.pose();
+    const nextFacing = -base.facing;
+    append(1.05, u => ({
+      rig: pivotPose(base, u),
+      phase: 'Gira cambiando los apoyos'
+    }));
+    cat.facing = nextFacing;
+    for (const foot of cat.feet) foot.x = cat.x + foot.offset * nextFacing;
+    still(0.2, 'Completa el giro');
+  }
+
   function seated(pose, amount) {
     return {
       ...pose, sit: amount,
       feet: pose.feet.map((foot, index) => {
-        if (index % 2) return foot;
-        const u = ease((amount - index * 0.08) / 0.64);
-        return { ...foot, x: foot.x + 23 * u, height: 5 * Math.sin(Math.PI * u) };
+        // Replant individually before the final weight transfer to the haunches.
+        const sole = [301, 354, 317, 337][index];
+        const destination = pose.x + (sole - AX) * SCALE * pose.facing;
+        const u = ease((amount - index * 0.11) / 0.27);
+        return {
+          ...foot, x: blend(foot.x, destination, u),
+          height: u === 1 ? 0 : 6 * Math.sin(Math.PI * u) ** 2
+        };
       })
     };
   }
@@ -55,17 +106,26 @@ function createTrack(x) {
     rise(prop, fromSeat);
     walk(x, prop);
     const start = cat.pose().feet;
+    const planted = parts.map((part, index) => ({
+      id: part.id,
+      x: x + (part.ankle[0] - AX) * SCALE,
+      height: index === 1 ? 3 : 0
+    }));
     append(0.8, (u) => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.18) / 0.42);
+        const step = ease((u - index * 0.12) / 0.31);
         return {
           id: part.id,
-          x: blend(start[index].x, x + (part.ankle[0] - AX) * SCALE, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * step : 0)
+          x: blend(start[index].x, planted[index].x, step),
+          height: (step === 1 ? 0 : Math.sin(step * Math.PI) * 5) + planted[index].height * step
         };
       });
-      return { rig: pose, phase: 'Se detiene y se coloca', prop };
+      const bridge = ease((u - 0.68) / 0.32);
+      return {
+        rig: { ...pose, mealApproach: ease((u - 0.42) / 0.55), mealBridge: bridge },
+        phase: 'Se detiene y se coloca', prop
+      };
     });
     function mealFrame(name, phase, t = null) {
       const water = type === 'water';
@@ -82,14 +142,18 @@ function createTrack(x) {
     append(0.72, u => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.16) / 0.44);
+        const step = ease((u - index * 0.11 - 0.34) / 0.28);
         return {
           id: part.id,
-          x: blend(x + (part.ankle[0] - AX) * SCALE, pose.feet[index].x, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * (1 - step) : 0)
+          x: blend(planted[index].x, pose.feet[index].x, step),
+          height: Math.sin(step * Math.PI) * 5 + planted[index].height * (1 - step)
         };
       });
-      return { rig: pose, phase: 'Se incorpora', prop };
+      const bridge = 1 - ease(u / 0.34);
+      return {
+        rig: { ...pose, mealApproach: 1 - ease(u / 0.54), mealBridge: bridge },
+        phase: 'Se incorpora', prop
+      };
     });
   }
 
@@ -104,7 +168,7 @@ function createTrack(x) {
     }));
   }
 
-  return { samples, still, walk, rise, feed, sit, append };
+  return { samples, still, walk, rise, feed, sit, append, turn };
 }
 
 export function makeTracks() {
@@ -125,6 +189,12 @@ export function makeTracks() {
       const type = clip === 'drink' ? 'water' : 'food';
       track.feed(type, 377);
       track.sit({ type, x: 377 + (439 - AX) * SCALE });
+    } else if (clip === 'turn') {
+      track.still(0.34, 'De pie');
+      track.walk(370);
+      track.turn();
+      track.walk(190);
+      track.still(0.55, 'Se detiene');
     } else if (clip === 'play') {
       const ball = { type: 'ball', x: 510 };
       track.still(0.8, 'Observa el ovillo', { prop: ball });
@@ -133,8 +203,9 @@ export function makeTracks() {
     } else {
       if (clip === 'rise') track.rise();
       else track.still(0.55, 'De pie');
-      track.walk(520, undefined, clip === 'halt' ? 215 : undefined);
+      track.walk(520, undefined, (clip === 'halt' || clip === 'halt-sit') ? 215 : undefined);
       track.still(0.55, 'Se detiene');
+      if (clip === 'halt-sit') track.sit();
     }
     tracks[clip] = track.samples;
   }
@@ -149,6 +220,7 @@ export function sampleTrack(track, time, direction) {
     ...sample,
     rig: rig && {
       ...rig, x: mirror(rig.x), facing: rig.facing * direction,
+      turn: rig.turn?.map(layer => ({ ...layer, facing: layer.facing * direction })),
       feet: rig.feet.map(foot => ({ ...foot, x: mirror(foot.x) }))
     },
     x: sample.x ?? rig.x,

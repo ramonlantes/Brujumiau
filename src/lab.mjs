@@ -1,4 +1,4 @@
-import { drawRig, makeRig, SCALE } from './rig.mjs';
+import { drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn, drawMealBridge } from './rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from './secuencias.mjs';
 
 'use strict';
@@ -12,6 +12,8 @@ const clips={
  left:['Marcha izquierda',0,'Cuatro apoyos independientes hacia la izquierda.'],
  right:['Marcha derecha',0,'Cuatro apoyos independientes hacia la derecha.'],
  rise:['Levantarse y caminar',0,'Eleva la cadera antes de iniciar la marcha.'],
+ 'halt-sit':['Frenar y sentarse',0,'Se detiene, recoge las patas traseras y se sienta.'],
+ turn:['Girar',0,'Da la vuelta pasando por los perfiles lateral, tres cuartos y frontal.'],
  halt:['Caminar y frenar',0,'Una orden de parada activa el frenado progresivo.'],
  auto:['Secuencia autónoma',0,'Por iniciativa propia se acerca al comedero y al bebedero y se sienta al terminar.'],
  walk:['Marcha v0.3',5,'Comparación con los ocho fotogramas de la marcha anterior.'],
@@ -21,8 +23,8 @@ const clips={
  play:['Mirar el ovillo',0,'Observa el ovillo y se acerca con el motor de marcha.']};
 const tracks = makeTracks();
 for (const [clip, track] of Object.entries(tracks)) clips[clip][1] = trackDuration(track);
-let rig;
-let lastDraw=0;let mode='right',t=0,playing=true,speed=1,dir=1,prev=0,ready=false,review={};try{review=JSON.parse(localStorage.getItem('brujumiau-v04-review')||'{}')||{}}catch{};
+let rig, newRig;
+let lastDraw=0;let mode='right',t=0,playing=true,speed=1,dir=1,prev=0,ready=false,review={};try{review=JSON.parse(localStorage.getItem('brujumiau-v05-review')||'{}')||{}}catch{};
 const images={}, names=['idle','curious','sleep','stretch','play','groom','walk-right',...Array.from({length:8},(_,i)=>'gait-'+i),...Array.from({length:7},(_,i)=>'feed-'+i)];
 const W=640,H=480, AX=320,AY=420,TAU=Math.PI*2;
 const texCanvas=document.createElement('canvas');texCanvas.width=W;texCanvas.height=H;const tc=texCanvas.getContext('2d');
@@ -67,7 +69,10 @@ function draw(){if(!ready)return;
  const im=images[a.name || 'feed-0'],flip=direction*(a.flip||1),scale=a.scale;const ox=AX-im.width/2,oy=AY-im.height;ctx.clearRect(0,0,700,430);let g=ctx.createLinearGradient(0,0,0,430);g.addColorStop(0,'#fbf2df');g.addColorStop(1,'#e8d9bf');ctx.fillStyle=g;ctx.fillRect(0,0,700,430);ctx.strokeStyle='#ac977321';ctx.lineWidth=1;for(let i=80;i<700;i+=60){ctx.beginPath();ctx.moveTo(i,55);ctx.lineTo(i,365);ctx.stroke()}for(let i=65;i<366;i+=50){ctx.beginPath();ctx.moveTo(20,i);ctx.lineTo(680,i);ctx.stroke()}ctx.strokeStyle='#ae9b7a66';ctx.beginPath();ctx.moveTo(20,333);ctx.lineTo(680,333);ctx.stroke();let sx=direction===1?a.x:700-a.x;ellipse(sx,333,Math.max(50,im.width*scale*.43),12,'#8a6c4130');const bowls = a.bowls || (a.prop === 'water' || a.prop === 'food' ? [{ type: a.prop, x: a.propX }] : []);
  for (const { type, x } of bowls) bowl(direction === 1 ? x : 700 - x, 315, type, false);if(a.prop==='ball'){let bx=direction===1?a.propX:700-a.propX;ellipse(bx,312,21,21,'#c383a3');ctx.strokeStyle='#9e527b';for(let i=-1;i<=1;i++){ctx.beginPath();ctx.ellipse(bx,312,10,20,i*.65,0,TAU);ctx.stroke()}}
  if (a.rig) {
-   drawRig(ctx, rig, a.rig);
+   const useNew = $('rig-version').value === 'new';
+   if (useNew && a.rig.turn) drawCharacterTurn(ctx, images, newRig, a.rig);
+   else if (useNew && a.rig.mealBridge) drawMealBridge(ctx, newRig, a.rig, images['feed-0']);
+   else drawRig(ctx, useNew ? newRig : rig, a.rig);
    if ($('debug').checked) for (const foot of a.rig.feet) {
      ellipse(foot.x, 333 - foot.height, 4, 4, foot.height ? '#b67542' : '#47755c');
    }
@@ -81,8 +86,8 @@ function refreshReview(){for(const b of $('clips').children)b.dataset.reviewed=r
 function setMode(m){mode=m;t=0;$('direction').disabled=m==='left'||m==='right';for(const b of $('clips').children)b.setAttribute('aria-pressed',String(b.dataset.clip===m));$('tag').textContent=clips[m][0];$('description').textContent=clips[m][2];refreshReview();draw()}
 for(const [k,v] of Object.entries(clips)){let b=document.createElement('button');b.textContent=v[0];b.dataset.clip=k;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>setMode(k));$('clips').appendChild(b)}
 function setPlaying(v){playing=v;$('toggle').textContent=v?'Pausar':'Reproducir';$('toggle').setAttribute('aria-pressed',String(v));}
-$('toggle').onclick=()=>{if(!playing && t>=clips[mode][1]) t=0;setPlaying(!playing)};$('restart').onclick=()=>{t=0;draw()};$('direction').onchange=e=>{dir=Number(e.target.value);draw()};$('speed').oninput=e=>{speed=Number(e.target.value);$('speedLabel').textContent=String(speed).replace('.',',')+'×'};$('scrub').oninput=e=>{setPlaying(false);t=Number(e.target.value)/1000*clips[mode][1];draw()};$('debug').onchange=draw;$('review').onchange=e=>{if(e.target.value)review[mode]=e.target.value;else delete review[mode];try{localStorage.setItem('brujumiau-v04-review',JSON.stringify(review))}catch{}refreshReview()};$('export').onclick=()=>{let content=Object.entries(clips).map(([k,v])=>v[0]+': '+({ok:'Natural',revise:'Necesita ajustes'}[review[k]]||'Sin valorar')).join('\n');let url=URL.createObjectURL(new Blob(['Brujumiau v0.4 · evaluación\n\n'+content],{type:'text/plain;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='Brujumiau-evaluacion.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('toggle').onclick=()=>{if(!playing && t>=clips[mode][1]) t=0;setPlaying(!playing)};$('restart').onclick=()=>{t=0;draw()};$('direction').onchange=e=>{dir=Number(e.target.value);draw()};$('speed').oninput=e=>{speed=Number(e.target.value);$('speedLabel').textContent=String(speed).replace('.',',')+'×'};$('scrub').oninput=e=>{setPlaying(false);t=Number(e.target.value)/1000*clips[mode][1];draw()};$('debug').onchange=draw;$('rig-version').onchange=draw;$('review').onchange=e=>{if(e.target.value)review[mode]=e.target.value;else delete review[mode];try{localStorage.setItem('brujumiau-v05-review',JSON.stringify(review))}catch{}refreshReview()};$('export').onclick=()=>{let content=Object.entries(clips).map(([k,v])=>v[0]+': '+({ok:'Natural',revise:'Necesita ajustes'}[review[k]]||'Sin valorar')).join('\n');let url=URL.createObjectURL(new Blob(['Brujumiau v0.5 · evaluación\n\n'+content],{type:'text/plain;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='Brujumiau-evaluacion.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 function tick(now){let delta=prev?Math.min(.1,(now-prev)/1000):0;prev=now;if(playing&&!document.hidden){t += delta * speed;
  if (tracks[mode] && t >= clips[mode][1]) { t = clips[mode][1]; setPlaying(false); draw(); }
  else if (!tracks[mode]) t %= clips[mode][1];if(gpuOK||now-lastDraw>=32){lastDraw=now;draw()}}requestAnimationFrame(tick)}
-Promise.all(names.map(n=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{images[n]=im;resolve()};im.onerror=()=>reject(Error(n));im.src=(typeof EMBEDDED!=='undefined'&&EMBEDDED[n])||'assets/'+n+'.webp'}))).then(()=>{rig = makeRig(images['feed-0']);gpuOK=initGPU();$('engine').textContent=gpuOK?'Capas 2D + WebGL':'Capas 2D + Canvas';ready=true;for(const id of ['toggle','restart','scrub'])$(id).disabled=false;setMode(mode);setPlaying(false);requestAnimationFrame(tick)}).catch(e=>{$('engine').textContent='Error de carga';$('phase').textContent='No se pudo cargar: '+e.message;console.error(e)});
+Promise.all([...names, ...characterAssets].map(n=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>{images[n]=im;resolve()};im.onerror=()=>reject(Error(n));im.src=(typeof EMBEDDED!=='undefined'&&EMBEDDED[n])||(characterAssets.includes(n)?'assets/character/extracted/'+n+'.png':'assets/'+n+'.webp')}))).then(()=>{rig = makeRig(images['feed-0']);newRig = makeCharacterRig(images);gpuOK=initGPU();$('engine').textContent=gpuOK?'Capas 2D + WebGL':'Capas 2D + Canvas';ready=true;for(const id of ['toggle','restart','scrub'])$(id).disabled=false;setMode(mode);setPlaying(false);requestAnimationFrame(tick)}).catch(e=>{$('engine').textContent='Error de carga';$('phase').textContent='No se pudo cargar: '+e.message;console.error(e)});

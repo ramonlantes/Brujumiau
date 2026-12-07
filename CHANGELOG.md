@@ -1,5 +1,40 @@
 # Registro de cambios
 
+## Ajuste de la vista frontal en el giro
+
+- La cabeza acompaña el paso entre tres cuartos y frente mientras la corrección se desvanece antes de llegar al suelo.
+
+## Ajuste de perfil a tres cuartos en el giro
+
+- Registro local de cabeza, lomo y cola en ambos perfiles del giro, con las suelas fijas y un GIF de comparación.
+
+## Ajuste de contorno al sentarse y levantarse
+
+- Acerca la cola y la cadera al contorno lateral sentado. Conserva la cabeza y los apoyos durante el enlace.
+
+## Ajuste de contorno al acercarse al cuenco
+
+- Registro local de cola, cabeza y hombro durante el enlace a la ilustración original. La malla conserva el apoyo de las patas.
+
+## Revisión de la transición al cuenco de v0.5
+
+- Ajuste de cabeza, cuello y postura antes de pasar al primer fotograma de alimentación. Apoyos fijos durante el enlace y GIF comparativos de comida y bebida.
+
+## Revisión del sentado de v0.5
+
+- Recolocación escalonada de los apoyos y pose lateral de reposo basada en la lámina. GIF comparativo del frenado y el sentado.
+
+## Revisión del giro de v0.5
+
+- Interpolación entre las vistas del giro con apoyo en la misma línea del suelo y GIF actualizado.
+
+## v0.5
+
+- Láminas originales y recortes PNG de piezas y poses con alfa limpio.
+- Rig por capas sobre los mismos apoyos de v0.4. Selector de comparación y HTML anterior conservado.
+- Giro con vistas frontal y de tres cuartos, transición a sentado y seis GIF de revisión.
+- Aproximación con el rig nuevo y animaciones ya aceptadas al comer, beber, parpadear y mover la cabeza.
+
 ## v0.4
 
 - Marcha de cuatro patas con apoyo fijo, adelanto escalonado, flexión de articulaciones y aceleración y frenado progresivos.
