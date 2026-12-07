@@ -4,6 +4,12 @@
 
 Los cuencos están siempre disponibles. Puedes colocar el ovillo a la izquierda, en el centro o a la derecha. Si el navegador admite almacenamiento local, la habitación recuerda la pausa, el modo de observación y la posición del juguete. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
 
+## Añadir a la pantalla de inicio
+
+Para abrir la habitación como aplicación, visita `mascota.html` desde un alojamiento HTTPS y usa **Instalar** cuando aparezca o **Añadir a pantalla de inicio** en el menú del navegador. La primera visita necesita conexión. Luego se puede abrir la habitación sin red desde el acceso instalado. El laboratorio requiere conexión cuando se usa desde un alojamiento web.
+
+Para probar el modo instalable en tu ordenador, usa `http://localhost:3000/mascota.html`. Un servidor HTTP abierto desde la IP local del ordenador permite probar la habitación desde el teléfono, pero el modo instalable del navegador requiere HTTPS en ese caso.
+
 ## Laboratorio de animación v0.5
 
 Selecciona un movimiento y pulsa **Reproducir**. El selector **Esqueleto** cambia entre el nuevo y el de v0.4 sin reiniciar la línea de tiempo. **Marcha v0.3** permite consultar el ciclo más antiguo. Puedes ajustar la velocidad, pausar, examinar los apoyos y exportar una valoración.
@@ -26,6 +32,7 @@ La extracción requiere Pillow, NumPy y SciPy. El HTML autónomo se construye co
 
 ```sh
 python3 scripts/extract_character.py
+python3 scripts/export-app-icons.py
 python3 scripts/build.py
 node --test --test-isolation=none test/*.test.mjs
 node scripts/capture.cjs

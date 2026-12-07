@@ -60,9 +60,29 @@ async function main() {
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /agua/);
     assert.deepEqual(requests, []);
+    const installed = await browser.newContext({ ...devices['Pixel 7'] });
+    const room = await installed.newPage();
+    record(room);
+    await room.goto(origin + '/mascota.html');
+    await room.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
+    const manifest = await room.evaluate(async () => {
+      const link = document.querySelector('link[rel=manifest]');
+      return (await fetch(link.href)).json();
+    });
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, './mascota.html');
+    assert.equal(manifest.icons.length, 2);
+    await room.getByRole('button', { name: 'Centro' }).click();
+    await installed.setOffline(true);
+    const offline = await room.goto(origin + '/mascota.html?desde=pantalla-de-inicio');
+    assert.ok(offline.fromServiceWorker());
+    assert.match(await room.locator('#state').textContent(), /Preparando|alrededor/);
+    await room.getByRole('button', { name: 'Jugar con el ovillo' }).click();
+    assert.match(await room.getByRole('status').textContent(), /ovillo/);
+    assert.equal(await room.getByRole('link', { name: 'Laboratorio' }).isVisible(), false);
     assert.deepEqual(errors, []);
     assert.ok(await standalone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    console.log('Mascota modular, pausa, cuencos y HTML autónomo móvil sin red verificados');
+    console.log('Mascota modular, HTML autónomo y reapertura de la habitación desde la caché sin red verificados');
   } finally {
     await browser.close();
   }
