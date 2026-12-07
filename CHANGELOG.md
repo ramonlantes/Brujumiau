@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## Sonido opcional
+
+- El ovillo y el agua tienen un efecto breve al activarlo. La habitación empieza en silencio y los efectos funcionan sin red.
+
+## Curiosidad por la ventana
+
+- Brujumiau puede mirar por la ventana por iniciativa propia o aceptar una invitación.
+
+## Estado actual de Brujumiau
+
+- La habitación muestra si Brujumiau está tranquilo, atento, entretenido, descansando, comiendo o bebiendo, sin puntuación acumulada.
+
 ## Habitación instalable
 
 - Acceso a la pantalla de inicio y reapertura sin red después de la primera carga en HTTPS o localhost.

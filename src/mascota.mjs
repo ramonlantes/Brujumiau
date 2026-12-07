@@ -1,3 +1,4 @@
+import { roomAudio } from './mascota-audio.mjs';
 import { loadRoom, saveRoom } from './mascota-preferencias.mjs';
 import { Mascota, bowls } from './mascota-estado.mjs';
 import { drawRig, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
@@ -5,8 +6,10 @@ import { drawRig, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
 const canvas = document.getElementById('room');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('state');
+const mood = document.getElementById('mood');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
+const audioButton = document.getElementById('sound');
 const observe = document.getElementById('observe');
 const interactions = document.getElementById('interactions');
 const actions = [...document.querySelectorAll('[data-invite]')];
@@ -16,12 +19,14 @@ const storage = () => window.localStorage;
 const initial = loadRoom(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
 const pet = new Mascota({ toyX: initial.toyX });
 const stateText = {
-  idle: 'Brujumiau mira a su alrededor.',
-  walking: 'Brujumiau pasea por la habitación.',
-  greeting: 'Brujumiau te ha visto.',
-  playing: 'Brujumiau juega con el ovillo.',
-  resting: 'Brujumiau duerme.',
-  meal: 'Brujumiau se ha acercado a un cuenco.'
+  idle: ['Tranquilo', 'Brujumiau mira a su alrededor.'],
+  walking: ['Curioso', 'Brujumiau pasea por la habitación.'],
+  greeting: ['Atento', 'Brujumiau te ha visto.'],
+  watching: ['Curioso', 'Brujumiau mira por la ventana.'],
+  playing: ['Entretenido', 'Brujumiau juega con el ovillo.'],
+  resting: ['Descansando', 'Brujumiau duerme.'],
+  food: ['Comiendo', 'Brujumiau está en el cuenco de comida.'],
+  water: ['Bebiendo', 'Brujumiau está en el cuenco de agua.']
 };
 
 function oval(context, x, y, rx, ry, fill) {
@@ -188,14 +193,33 @@ async function start() {
   })));
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const audio = AudioContext ? roomAudio(AudioContext) : null;
   let paused = initial.paused;
   let observing = initial.observing;
   let previous = null;
   let lastKind;
   let needsDraw = true;
 
+  const isAudible = () => !paused && !document.hidden;
+  if (audio) {
+    audioButton.hidden = false;
+    audioButton.addEventListener('click', async () => {
+      audioButton.disabled = true;
+      try {
+        await audio.toggle(isAudible);
+        audioButton.textContent = audio.enabled ? 'Silenciar' : 'Activar sonido';
+      } catch {
+        reply.textContent = 'El navegador no pudo activar el sonido.';
+      } finally {
+        audioButton.disabled = false;
+      }
+    });
+  }
+
   function setPause(value) {
     paused = value;
+    audio?.setAudible(isAudible());
     previous = null;
     pause.textContent = paused ? 'Reanudar' : 'Pausar';
     for (const button of actions) button.disabled = paused;
@@ -242,13 +266,17 @@ async function start() {
   }
   document.addEventListener('visibilitychange', () => {
     previous = null;
+    audio?.setAudible(isAudible());
     if (document.hidden) remember();
   });
   window.addEventListener('pagehide', remember);
 
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {
-      if (!paused && previous !== null) pet.update(Math.min(0.05, (now - previous) / 1000));
+      if (!paused && previous !== null) {
+        const cue = pet.update(Math.min(0.05, (now - previous) / 1000));
+        if (cue) audio?.play(cue);
+      }
       previous = now;
       ctx.drawImage(room, 0, 0);
       drawBowl(bowls.food.x, false, false);
@@ -260,7 +288,10 @@ async function start() {
       if (lastKind !== pet.state.kind) {
         if (lastKind === 'playing') remember();
         lastKind = pet.state.kind;
-        status.textContent = stateText[lastKind];
+        const [label, description] = stateText[lastKind === 'meal' ? pet.state.action : lastKind];
+        mood.textContent = label;
+        mood.hidden = false;
+        status.textContent = description;
       }
       needsDraw = false;
     }

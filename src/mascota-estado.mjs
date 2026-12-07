@@ -9,6 +9,7 @@ const offsets = Object.fromEntries(parts.map(part => [part.id, (part.home - AX) 
 const mouthReach = (439 - AX) * SCALE;
 const pace = { speed: 94, acceleration: 188 };
 const mealDuration = 4;
+const mealLowering = 0.8;
 const playDuration = 2.4;
 const nudgeAt = 0.45;
 const rollDuration = 0.9;
@@ -21,6 +22,7 @@ const signs = {
   food: 'Brujumiau va hacia la comida.',
   water: 'Brujumiau va hacia el agua.',
   hello: 'Brujumiau se acerca a verte.',
+  window: 'Brujumiau se acerca a la ventana.',
   play: 'Dejas el ovillo en la alfombra. Brujumiau se acerca.'
 };
 
@@ -66,6 +68,9 @@ export class Mascota {
         } else if (action === 'play') {
           this.face(this.toy.direction);
           this.enter('playing', playDuration, action);
+        } else if (action === 'window') {
+          this.face(this.cat.x < 350 ? 1 : -1);
+          this.enter('watching', 5);
         } else if (action === 'hello') {
           this.enter('greeting', 3);
         } else {
@@ -79,6 +84,7 @@ export class Mascota {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
     if (action === 'play') {
       const preferred = this.cat.x <= 350 ? 1 : -1;
@@ -88,6 +94,8 @@ export class Mascota {
       const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
       this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
       this.walk(x - direction * toyReach, action);
+    } else if (action === 'window') {
+      this.walk(this.cat.x < 350 ? 275 : 425, action);
     } else {
       const bowl = bowls[action];
       const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
@@ -103,21 +111,26 @@ export class Mascota {
       this.cat.update(seconds);
       return;
     }
+    const timeBefore = current.time;
     current.time += seconds;
+    let cue;
     if (current.kind === 'playing') {
       const phase = Math.max(0, Math.min(1, (current.time - nudgeAt) / rollDuration));
       const distance = this.toy.direction * 42 * (1 - (1 - phase) ** 2);
       this.toy.x = clampToy(this.toy.start + distance);
+      if (timeBefore <= nudgeAt && current.time > nudgeAt && this.toy.x !== this.toy.start) cue = 'roll';
       this.toy.angle = (this.toy.x - this.toy.start) / 16;
     }
-    if (current.time < current.duration) return;
+    if (current.kind === 'meal' && current.action === 'water' &&
+        timeBefore < mealLowering && current.time >= mealLowering) cue = 'water';
+    if (current.time < current.duration) return cue;
     if (current.kind !== 'idle') {
       this.idle();
-      return;
+      return cue;
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
-    options.push('walk');
+    options.push('window', 'walk');
     const choices = options.filter(action => action !== this.lastAutonomous);
     const action = choices[Math.floor(this.random() * choices.length)];
     this.lastAutonomous = action;
@@ -140,12 +153,17 @@ export class Mascota {
         pose.head += 0.07 * reach;
       }
     }
+    if (kind === 'watching') {
+      const easeIn = Math.min(1, time / 0.65);
+      const easeOut = Math.min(1, (this.state.duration - time) / 0.65);
+      pose.head = -0.13 * easeIn * easeOut;
+    }
     if (kind === 'greeting') {
       pose.head = Math.sin(time * Math.PI) * 0.04;
     }
     if (kind !== 'meal') return { pose };
 
-    const lowering = 0.8;
+    const lowering = mealLowering;
     const last = mealDuration - lowering;
     const frame = time < lowering ? Math.floor(time / lowering * 6) :
       time >= last ? 5 - Math.floor((time - last) / lowering * 6) : 5;

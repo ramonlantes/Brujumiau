@@ -17,9 +17,11 @@ a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 .scene { overflow: hidden; border: 1px solid #d5c7b2; border-radius: 22px; background: #fffaf0; box-shadow: 0 16px 38px #54412615; }
 canvas { display: block; width: 100%; height: auto; }
 .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; }
-.scene-bar p { font-size: .95rem; }
+.state-readout { display: flex; flex-direction: column; gap: .12rem; }
+.state-readout strong { font-size: .95rem; font-weight: 650; color: #355542; }
+.scene-bar p { font-size: .9rem; color: #536657; }
 .scene-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
-.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: .6rem; margin-top: 1rem; }
 button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; border-radius: 12px; font: inherit; color: #284233; background: #e6eddf; cursor: pointer; }
 button:hover:not(:disabled) { background: #d7e4d3; }
 button:focus-visible, a:focus-visible { outline: 3px solid #547961; outline-offset: 3px; }
