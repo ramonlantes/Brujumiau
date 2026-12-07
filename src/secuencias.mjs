@@ -78,9 +78,14 @@ function createTrack(x) {
     return {
       ...pose, sit: amount,
       feet: pose.feet.map((foot, index) => {
-        if (index % 2) return foot;
-        const u = ease((amount - index * 0.08) / 0.64);
-        return { ...foot, x: foot.x + 23 * u, height: 5 * Math.sin(Math.PI * u) };
+        // Replant individually before the final weight transfer to the haunches.
+        const sole = [301, 354, 317, 337][index];
+        const destination = pose.x + (sole - AX) * SCALE * pose.facing;
+        const u = ease((amount - index * 0.11) / 0.27);
+        return {
+          ...foot, x: blend(foot.x, destination, u),
+          height: u === 1 ? 0 : 6 * Math.sin(Math.PI * u) ** 2
+        };
       })
     };
   }

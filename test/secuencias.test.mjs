@@ -71,3 +71,19 @@ test('El freno conserva el destino mientras cambia a sentado', () => {
   assert.equal(sitting.at(-1).rig.sit, 1);
   assert.ok(sitting.at(-1).rig.feet.every(foot => foot.height < 1e-10));
 });
+
+test('Al sentarse cada apoyo se recoloca en el aire y queda fijo durante el descanso', () => {
+  const track = tracks['halt-sit'].filter(frame => ['Se sienta', 'Descansa'].includes(frame.phase));
+  const lifted = new Set();
+  for (let i = 1; i < track.length; i++) {
+    for (const [j, foot] of track[i].rig.feet.entries()) {
+      if (foot.height > 0) lifted.add(foot.id);
+      const previous = track[i - 1].rig.feet[j];
+      if (!previous.height && !foot.height) assert.equal(previous.x, foot.x);
+    }
+  }
+  assert.equal(lifted.size, 4);
+  const rest = track.filter(frame => frame.phase === 'Descansa');
+  assert.ok(rest.every(frame => frame.rig.feet.every((foot, j) =>
+    foot.height === 0 && foot.x === rest[0].rig.feet[j].x)));
+});

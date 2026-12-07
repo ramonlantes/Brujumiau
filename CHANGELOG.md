@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Revisión del sentado de v0.5
+
+- Recolocación escalonada de los apoyos y pose lateral de reposo basada en la lámina. GIF comparativo del frenado y el sentado.
+
 ## Revisión del giro de v0.5
 
 - Interpolación entre las vistas del giro con apoyo en la misma línea del suelo y GIF actualizado.
