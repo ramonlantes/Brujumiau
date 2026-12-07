@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Juego con el ovillo
+
+- Invitación voluntaria para que Brujumiau se acerque al ovillo y lo empuje. Disponible también sin red.
+
 ## Primera mascota jugable
 
 - Habitación, paseo autónomo, descanso e invitaciones a saludar, comer y beber.

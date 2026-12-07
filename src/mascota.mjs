@@ -13,6 +13,7 @@ const stateText = {
   idle: 'Brujumiau mira a su alrededor.',
   walking: 'Brujumiau pasea por la habitación.',
   greeting: 'Brujumiau te ha visto.',
+  playing: 'Brujumiau juega con el ovillo.',
   resting: 'Brujumiau duerme.',
   meal: 'Brujumiau se ha acercado a un cuenco.'
 };
@@ -100,6 +101,22 @@ function drawBowl(x, water, front) {
   ctx.fill();
 }
 
+function drawToy(toy) {
+  oval(ctx, toy.x, 332, 19, 5, '#62402025');
+  ctx.save();
+  ctx.translate(toy.x, 316);
+  ctx.rotate(toy.angle);
+  oval(ctx, 0, 0, 16, 16, '#a46073');
+  ctx.strokeStyle = '#e5abba';
+  ctx.lineWidth = 1.6;
+  for (const tilt of [-0.75, 0, 0.75]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 14, tilt, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawCat(images, rig, { pose, sprite, lap }) {
   oval(ctx, pose.x, FLOOR + 1, sprite === 'sleep' ? 100 : 119, 11, '#62402025');
   if (!sprite) {
@@ -157,6 +174,7 @@ async function start() {
       drawBowl(bowls.food.x, false, false);
       drawBowl(bowls.water.x, true, false);
       drawCat(images, rig, pet.appearance());
+      if (pet.toy) drawToy(pet.toy);
       drawBowl(bowls.food.x, false, true);
       drawBowl(bowls.water.x, true, true);
       if (lastKind !== pet.state.kind) {

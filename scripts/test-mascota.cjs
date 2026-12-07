@@ -40,6 +40,10 @@ async function main() {
     const html = await fs.readFile(path.join(__dirname, '../Brujumiau-mascota.html'), 'utf8');
     await standalone.setContent(html);
     await standalone.getByRole('button', { name: 'Reanudar' }).click();
+    await standalone.getByRole('button', { name: 'Jugar con el ovillo' }).click();
+    assert.match(await standalone.getByRole('status').textContent(), /ovillo/);
+    await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('juega'));
+    await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('mira a su alrededor'));
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /agua/);
     assert.deepEqual(requests, []);
