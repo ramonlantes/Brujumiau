@@ -1,5 +1,5 @@
 // The asset version is updated by scripts/build.py.
-const CACHE_VERSION = '411a4e76f95252db';
+const CACHE_VERSION = '311cdcdb81e8e2cd';
 const prefix = 'brujumiau-room:' + self.registration.scope + ':';
 const cacheName = prefix + CACHE_VERSION;
 const files = [
