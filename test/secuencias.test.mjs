@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
+
+const tracks = makeTracks();
+
+test('Las secuencias de marcha arrancan y acaban en reposo', () => {
+  for (const clip of ['left', 'right', 'rise', 'halt']) {
+    const track = tracks[clip];
+    assert.equal(track[0].rig.moving, false);
+    assert.equal(track.at(-1).rig.moving, false);
+    assert.ok(track.some(frame => frame.rig.moving));
+    assert.ok(track.at(-1).rig.feet.every(foot => foot.height === 0));
+  }
+  assert.ok(tracks.halt.at(-1).rig.x < tracks.right.at(-1).rig.x);
+});
+
+test('El reflejo conserva alturas y posiciones relativas', () => {
+  const track = tracks.eat;
+  const right = sampleTrack(track, 2, 1);
+  const left = sampleTrack(track, 2, -1);
+  assert.equal(left.rig.x, 700 - right.rig.x);
+  assert.equal(left.rig.facing, -right.rig.facing);
+  for (const [index, foot] of left.rig.feet.entries()) {
+    assert.equal(foot.height, right.rig.feet[index].height);
+    assert.equal(foot.x, 700 - right.rig.feet[index].x);
+  }
+  assert.equal(left.propX, right.propX);
+});
+
+test('Los cuencos conservan su posición durante la actividad y la secuencia completa', () => {
+  for (const [clip, type, activity] of [['eat', 'food', 'Come'], ['drink', 'water', 'Bebe']]) {
+    const track = tracks[clip];
+    const phases = [...new Set(track.map(frame => frame.phase))];
+    for (const phase of ['Se levanta', 'Camina', 'Se detiene y se coloca', 'Baja la cabeza',
+      activity, 'Levanta la cabeza', 'Se incorpora', 'Se sienta']) {
+      assert.ok(phases.includes(phase));
+    }
+    assert.ok(track.every(frame => frame.prop.x === track[0].prop.x && frame.prop.type === type));
+    assert.equal(sampleTrack(track, trackDuration(track), 1).phase, 'Descansa');
+  }
+  assert.ok(tracks.auto.every(frame => frame.bowls.length === 2));
+  assert.ok(tracks.auto.findIndex(frame => frame.phase === 'Come') <
+    tracks.auto.findIndex(frame => frame.phase === 'Bebe'));
+});
