@@ -9,6 +9,7 @@ const offsets = Object.fromEntries(parts.map(part => [part.id, (part.home - AX) 
 const mouthReach = (439 - AX) * SCALE;
 const pace = { speed: 94, acceleration: 188 };
 const mealDuration = 4;
+const mealLowering = 0.8;
 const playDuration = 2.4;
 const nudgeAt = 0.45;
 const rollDuration = 0.9;
@@ -110,17 +111,22 @@ export class Mascota {
       this.cat.update(seconds);
       return;
     }
+    const timeBefore = current.time;
     current.time += seconds;
+    let cue;
     if (current.kind === 'playing') {
       const phase = Math.max(0, Math.min(1, (current.time - nudgeAt) / rollDuration));
       const distance = this.toy.direction * 42 * (1 - (1 - phase) ** 2);
       this.toy.x = clampToy(this.toy.start + distance);
+      if (timeBefore <= nudgeAt && current.time > nudgeAt && this.toy.x !== this.toy.start) cue = 'roll';
       this.toy.angle = (this.toy.x - this.toy.start) / 16;
     }
-    if (current.time < current.duration) return;
+    if (current.kind === 'meal' && current.action === 'water' &&
+        timeBefore < mealLowering && current.time >= mealLowering) cue = 'water';
+    if (current.time < current.duration) return cue;
     if (current.kind !== 'idle') {
       this.idle();
-      return;
+      return cue;
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
@@ -157,7 +163,7 @@ export class Mascota {
     }
     if (kind !== 'meal') return { pose };
 
-    const lowering = 0.8;
+    const lowering = mealLowering;
     const last = mealDuration - lowering;
     const frame = time < lowering ? Math.floor(time / lowering * 6) :
       time >= last ? 5 - Math.floor((time - last) / lowering * 6) : 5;

@@ -67,6 +67,7 @@ button:disabled { opacity: .55; cursor: default; }
         </div>
         <div class="scene-controls">
           <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
+          <button id="sound" type="button" hidden>Activar sonido</button>
           <button id="pause" type="button" disabled>Pausar</button>
         </div>
       </div>
@@ -817,6 +818,7 @@ const offsets = Object.fromEntries(parts.map(part => [part.id, (part.home - AX) 
 const mouthReach = (439 - AX) * SCALE;
 const pace = { speed: 94, acceleration: 188 };
 const mealDuration = 4;
+const mealLowering = 0.8;
 const playDuration = 2.4;
 const nudgeAt = 0.45;
 const rollDuration = 0.9;
@@ -918,17 +920,22 @@ class Mascota {
       this.cat.update(seconds);
       return;
     }
+    const timeBefore = current.time;
     current.time += seconds;
+    let cue;
     if (current.kind === 'playing') {
       const phase = Math.max(0, Math.min(1, (current.time - nudgeAt) / rollDuration));
       const distance = this.toy.direction * 42 * (1 - (1 - phase) ** 2);
       this.toy.x = clampToy(this.toy.start + distance);
+      if (timeBefore <= nudgeAt && current.time > nudgeAt && this.toy.x !== this.toy.start) cue = 'roll';
       this.toy.angle = (this.toy.x - this.toy.start) / 16;
     }
-    if (current.time < current.duration) return;
+    if (current.kind === 'meal' && current.action === 'water' &&
+        timeBefore < mealLowering && current.time >= mealLowering) cue = 'water';
+    if (current.time < current.duration) return cue;
     if (current.kind !== 'idle') {
       this.idle();
-      return;
+      return cue;
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
@@ -965,7 +972,7 @@ class Mascota {
     }
     if (kind !== 'meal') return { pose };
 
-    const lowering = 0.8;
+    const lowering = mealLowering;
     const last = mealDuration - lowering;
     const frame = time < lowering ? Math.floor(time / lowering * 6) :
       time >= last ? 5 - Math.floor((time - last) / lowering * 6) : 5;
@@ -1003,7 +1010,69 @@ function saveRoom(storage, paused, toyX, observing = false) {
 
 return {loadRoom, saveRoom};
 })();
+modules["mascota-audio"] = (() => {
+const effects = {
+  roll: { seconds: 0.30, frequency: 420, gain: 0.14 },
+  water: { seconds: 0.11, frequency: 910, gain: 0.12 }
+};
+
+function roomAudio(AudioContext) {
+  let context;
+  let output;
+  let enabled = false;
+
+  function setAudible(audible) {
+    if (output) output.gain.setTargetAtTime(enabled && audible ? 1 : 0, context.currentTime, 0.015);
+  }
+
+  return {
+    get enabled() { return enabled; },
+    async toggle(audible) {
+      if (enabled) {
+        enabled = false;
+        setAudible(false);
+        return;
+      }
+      if (!context) {
+        context = new AudioContext();
+        output = context.createGain();
+        output.gain.value = 0;
+        output.connect(context.destination);
+      }
+      await context.resume();
+      enabled = context.state === 'running';
+      setAudible(audible());
+    },
+    setAudible,
+    play(cue) {
+      const effect = effects[cue];
+      if (!enabled || !effect || context.state !== 'running') return;
+      const length = Math.ceil(effect.seconds * context.sampleRate);
+      const buffer = context.createBuffer(1, length, context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const envelope = Math.min(1, i / (length * 0.13)) * (1 - i / length) ** 2;
+        samples[i] = (Math.random() * 2 - 1) * envelope * effect.gain;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = cue === 'water' ? 'bandpass' : 'lowpass';
+      filter.frequency.value = effect.frequency;
+      source.connect(filter).connect(output);
+      source.onended = () => {
+        source.disconnect();
+        filter.disconnect();
+      };
+      source.start();
+    }
+  };
+}
+
+return {roomAudio};
+})();
 modules["mascota"] = (() => {
+const {roomAudio} = modules["mascota-audio"];
 const {loadRoom, saveRoom} = modules["mascota-preferencias"];
 const {Mascota, bowls} = modules["mascota-estado"];
 const {drawRig, makeWalkingRig, SCALE, FLOOR, GROUND} = modules["rig"];
@@ -1014,6 +1083,7 @@ const status = document.getElementById('state');
 const mood = document.getElementById('mood');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
+const audioButton = document.getElementById('sound');
 const observe = document.getElementById('observe');
 const interactions = document.getElementById('interactions');
 const actions = [...document.querySelectorAll('[data-invite]')];
@@ -1197,14 +1267,33 @@ async function start() {
   })));
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const audio = AudioContext ? roomAudio(AudioContext) : null;
   let paused = initial.paused;
   let observing = initial.observing;
   let previous = null;
   let lastKind;
   let needsDraw = true;
 
+  const isAudible = () => !paused && !document.hidden;
+  if (audio) {
+    audioButton.hidden = false;
+    audioButton.addEventListener('click', async () => {
+      audioButton.disabled = true;
+      try {
+        await audio.toggle(isAudible);
+        audioButton.textContent = audio.enabled ? 'Silenciar' : 'Activar sonido';
+      } catch {
+        reply.textContent = 'El navegador no pudo activar el sonido.';
+      } finally {
+        audioButton.disabled = false;
+      }
+    });
+  }
+
   function setPause(value) {
     paused = value;
+    audio?.setAudible(isAudible());
     previous = null;
     pause.textContent = paused ? 'Reanudar' : 'Pausar';
     for (const button of actions) button.disabled = paused;
@@ -1251,13 +1340,17 @@ async function start() {
   }
   document.addEventListener('visibilitychange', () => {
     previous = null;
+    audio?.setAudible(isAudible());
     if (document.hidden) remember();
   });
   window.addEventListener('pagehide', remember);
 
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {
-      if (!paused && previous !== null) pet.update(Math.min(0.05, (now - previous) / 1000));
+      if (!paused && previous !== null) {
+        const cue = pet.update(Math.min(0.05, (now - previous) / 1000));
+        if (cue) audio?.play(cue);
+      }
       previous = now;
       ctx.drawImage(room, 0, 0);
       drawBowl(bowls.food.x, false, false);

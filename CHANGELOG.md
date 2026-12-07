@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sonido opcional
+
+- El ovillo y el agua tienen un efecto breve al activarlo. La habitación empieza en silencio y los efectos funcionan sin red.
+
 ## Curiosidad por la ventana
 
 - Brujumiau puede mirar por la ventana por iniciativa propia o aceptar una invitación.

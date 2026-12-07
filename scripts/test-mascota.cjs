@@ -44,6 +44,14 @@ async function main() {
     });
     const standalone = await mobile.newPage();
     record(standalone);
+    await standalone.evaluate(() => {
+      window.cuesPlayed = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.cuesPlayed++;
+        return start.apply(this, args);
+      };
+    });
     const requests = [];
     standalone.on('request', request => {
       if (/^https?:/.test(request.url())) requests.push(request.url());
@@ -58,9 +66,15 @@ async function main() {
     assert.equal(await standalone.getByRole('button', { name: 'Ofrecer agua' }).isVisible(), false);
     await standalone.getByText('Entretenido', { exact: true }).waitFor();
     await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('mira a su alrededor'));
+    assert.equal(await standalone.evaluate(() => window.cuesPlayed), 0);
+    await standalone.getByRole('button', { name: 'Activar sonido' }).click();
+    await standalone.getByRole('button', { name: 'Silenciar' }).waitFor();
     await standalone.getByRole('button', { name: 'Mostrar invitaciones' }).click();
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /agua/);
+    await standalone.waitForFunction(() => window.cuesPlayed === 1);
+    await standalone.getByRole('button', { name: 'Silenciar' }).click();
+    await standalone.getByRole('button', { name: 'Activar sonido' }).waitFor();
     assert.deepEqual(requests, []);
     const installed = await browser.newContext({ ...devices['Pixel 7'] });
     const room = await installed.newPage();

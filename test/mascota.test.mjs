@@ -159,3 +159,16 @@ test('Mirar por la ventana también es una actividad autónoma', () => {
   advance(pet, 2);
   assert.equal(pet.state.kind, 'watching');
 });
+
+test('Los efectos se emiten una vez y solo cuando ocurre el movimiento', () => {
+  for (const [action, expected] of [['water', 'water'], ['play', 'roll'], ['food', null]]) {
+    const pet = new Mascota({ random: () => 0.9 });
+    pet.invite(action);
+    const cues = [];
+    for (let frame = 0; frame < 900; frame++) {
+      const cue = pet.update(1 / 120);
+      if (cue) cues.push(cue);
+    }
+    assert.deepEqual(cues, expected ? [expected] : []);
+  }
+});
