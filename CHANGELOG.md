@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Ajuste de perfil a tres cuartos en el giro
+
+- Registro local de cabeza, lomo y cola en ambos perfiles del giro, con las suelas fijas y un GIF de comparación.
+
 ## Ajuste de contorno al sentarse y levantarse
 
 - Acerca la cola y la cadera al contorno lateral sentado. Conserva la cabeza y los apoyos durante el enlace.

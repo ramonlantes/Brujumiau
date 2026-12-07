@@ -251,6 +251,19 @@ const seatLandmarks = [
   [[44, 286], [66, 286], 27]
 ];
 
+const turnProfileLandmarks = [
+  [[-67, 170], [-45, 185], 33], [[-108, 217], [-78, 221], 32],
+  [[-67, 241], [-43, 252], 30], [[-69, 263], [-53, 267], 30],
+  [[-29, 232], [-19, 238], 35], [[17, 137], [16, 158], 30],
+  [[51, 135], [82, 140], 28], [[77, 186], [67, 199], 25],
+  [[103, 197], [93, 204], 24], [[70, 235], [71, 240], 25],
+  [[51, 269], [62, 271], 29]
+];
+
+export function turnProfileOffset(x, y, fromQuarter) {
+  return contourOffset(turnProfileLandmarks, x, y, fromQuarter);
+}
+
 export function seatContourOffset(x, y, fromSeated) {
   const offset = contourOffset(seatLandmarks, x, y, fromSeated);
   const belowHead = weight(y, 263, 16);
@@ -283,6 +296,8 @@ const mealOffsets = [false, true].map(reverse =>
   contourMesh.points.map(([x, y]) => mealContourOffset(x, y, reverse)));
 const seatOffsets = [false, true].map(reverse =>
   contourMesh.points.map(([x, y]) => seatContourOffset(x, y, reverse)));
+const turnProfileOffsets = [false, true].map(reverse =>
+  contourMesh.points.map(([x, y]) => turnProfileOffset(x, y, reverse)));
 
 function drawRegisteredContour(layer, pose, offsets, amount, paint) {
   if (!contourCutout) {
@@ -467,6 +482,17 @@ function drawCharacterView(ctx, images, pose, view) {
 let turnBuffer;
 
 export function drawCharacterTurn(ctx, images, rig, pose) {
+  const side = pose.turn.find(layer => layer.view === 'stand-side');
+  const quarter = pose.turn.find(layer => layer.view === 'stand-quarter');
+  if (side && quarter) {
+    const oriented = { ...pose, facing: side.facing };
+    const phase = quarter.opacity;
+    return composeRig(ctx, phase,
+      layer => drawRegisteredContour(layer, oriented, turnProfileOffsets[0], phase,
+        cutout => drawCharacterView(cutout, images, oriented, side.view)),
+      layer => drawRegisteredContour(layer, oriented, turnProfileOffsets[1], 1 - phase,
+        cutout => drawCharacterView(cutout, images, oriented, quarter.view)));
+  }
   if (!turnBuffer) {
     turnBuffer = document.createElement('canvas');
     turnBuffer.width = ctx.canvas.width;

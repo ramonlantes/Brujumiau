@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mealContourOffset, seatContourOffset } from '../src/rig.mjs';
+import { mealContourOffset, seatContourOffset, turnProfileOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -129,5 +129,15 @@ test('El registro del sentado aproxima cola y torso sin deformar la cabeza ni la
     for (const reverse of [false, true]) {
       assert.ok(seatContourOffset(...point, reverse).every(value => value === 0));
     }
+  }
+});
+
+test('El registro de perfil a tres cuartos aproxima la cola y mantiene las suelas', () => {
+  const [x, y] = turnProfileOffset(-67, 170, false);
+  assert.ok(x > 12 && y > 8);
+  assert.ok(turnProfileOffset(-45, 185, true)[0] < -12);
+  for (const reverse of [false, true]) {
+    assert.ok(turnProfileOffset(-62, 330, reverse).every(value => value === 0));
+    assert.ok(turnProfileOffset(31, 333, reverse).every(value => value === 0));
   }
 });
