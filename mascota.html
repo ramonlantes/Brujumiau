@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="mascota.css">
+  <title>Brujumiau</title>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Brujumiau</h1>
+        <p>Un rato juntos, a su ritmo.</p>
+      </div>
+      <a id="lab-link" href="index.html">Laboratorio</a>
+    </header>
+    <section class="scene" aria-label="Habitación de Brujumiau">
+      <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
+      <div class="scene-bar">
+        <p id="state">Preparando la habitación…</p>
+        <button id="pause" type="button" disabled>Pausar</button>
+      </div>
+    </section>
+    <section class="actions" aria-label="Invitaciones">
+      <button type="button" data-invite="hello" disabled>Saludar</button>
+      <button type="button" data-invite="food" disabled>Ofrecer comida</button>
+      <button type="button" data-invite="water" disabled>Ofrecer agua</button>
+    </section>
+    <p id="reply" class="reply" role="status"></p>
+  </main>
+  <script type="module" src="src/mascota.mjs"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mealContourOffset, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
+import { continuousPawTargets, pawDeformation, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -109,16 +109,18 @@ test('La transición al cuenco mantiene fijos el cuenco y los apoyos durante el 
   }
 });
 
-test('La corrección del contorno actúa sobre oreja y cola y se anula en los apoyos', () => {
-  const ear = mealContourOffset(22, 135, false);
-  assert.ok(ear[0] < -7 && ear[1] > 8);
-  const inverseEar = mealContourOffset(7, 152, true);
-  assert.ok(inverseEar[0] > 7 && inverseEar[1] < -8);
-  assert.ok(mealContourOffset(-100, 177, false)[0] > 7);
-  for (const x of [-145, -65, 0, 76, 125]) {
-    for (const fromStanding of [false, true]) {
-      assert.ok(mealContourOffset(x, 333, fromStanding).every(value => value === 0));
-    }
+test('La silueta continua mantiene el orden de las patas y el apoyo en reposo', () => {
+  const neutral = continuousPawTargets(tracks.right[0].rig);
+  assert.deepEqual(neutral.map(foot => foot.to), neutral.map(foot => foot.from));
+  assert.deepEqual(neutral.map(foot => foot.dy), [0, 0, 0, 10]);
+  const final = continuousPawTargets(tracks.right.at(-1).rig);
+  for (const [index, paw] of final.entries()) {
+    assert.ok(Math.abs(paw.to - neutral[index].to) < 1e-8);
+    assert.equal(paw.dy, neutral[index].dy);
+  }
+  for (const frame of tracks.right) {
+    const paws = continuousPawTargets(frame.rig);
+    assert.ok(paws.every((paw, index) => !index || paw.to - paws[index - 1].to >= 15));
   }
 });
 
@@ -148,4 +150,31 @@ test('La vista frontal acompaña el giro de la cabeza sin arrastrar cola ni apoy
   assert.ok(Math.abs(turnFrontOffset(-69, 185, false)[0]) < 2);
   assert.ok(turnFrontOffset(35, 332, false).every(value => value === 0));
   assert.ok(turnFrontOffset(35, 332, true).every(value => value === 0));
+});
+
+test('La marcha conserva el ancho local de la suela e impide invertir los contactos', () => {
+  for (const frame of tracks.right.filter(frame => frame.rig.moving)) {
+    const feet = continuousPawTargets(frame.rig);
+    for (const foot of feet) {
+      const first = pawDeformation(foot.from - 5, 319, feet);
+      const last = pawDeformation(foot.from + 5, 319, feet);
+      assert.ok(first.every((value, i) => Math.abs(value - last[i]) < 1e-8));
+      assert.ok(Math.abs(first[0] - (foot.to - foot.from)) < 1e-8);
+      assert.ok(Math.abs(first[1] - foot.dy) < 1e-8);
+    }
+    for (let x = 25; x < 385; x += 2) {
+      const current = x + pawDeformation(x, 319, feet)[0];
+      const next = x + 2 + pawDeformation(x + 2, 319, feet)[0];
+      assert.ok(next > current);
+    }
+  }
+});
+
+test('La marcha pausada conserva la distancia y frena junto al mismo punto', () => {
+  const walk = tracks.right;
+  const speed = walk.slice(1).map((frame, i) => (frame.rig.x - walk[i].rig.x) * 120);
+  assert.ok(Math.max(...speed) > 93 && Math.max(...speed) < 95);
+  assert.equal(walk.at(-1).rig.x, 520);
+  const stopped = tracks.halt.at(-1).rig.x;
+  assert.ok(stopped > 372 && stopped < 376);
 });

@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## Primera mascota jugable
+
+- Habitación, paseo autónomo, descanso e invitaciones a saludar, comer y beber.
+- Pausa, versión sin conexión y acceso al laboratorio desde la versión modular.
+
+## Silueta continua al caminar
+
+- El perfil original completo se usa de pie y durante la marcha. Una sola malla ajusta los apoyos y evita los recortes entre segmentos.
+- Al frenar, Brujumiau recupera la postura de pie mediante pequeños pasos de ajuste.
+
 ## Ajuste de la vista frontal en el giro
 
 - La cabeza acompaña el paso entre tres cuartos y frente mientras la corrección se desvanece antes de llegar al suelo.

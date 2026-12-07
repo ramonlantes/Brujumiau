@@ -1,4 +1,10 @@
-# Brujumiau · Laboratorio de animación v0.5
+# Brujumiau
+
+**Mascota jugable.** Abre `mascota.html` desde el servidor local o descarga `Brujumiau-mascota.html` para usarla sin conexión. Puedes saludar a Brujumiau, ofrecerle comida o agua y pausar la escena. Brujumiau también pasea y descansa por su cuenta. Al descansar puede preferir que solo lo acompañes.
+
+Los cuencos están siempre disponibles. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
+
+## Laboratorio de animación v0.5
 
 Selecciona un movimiento y pulsa **Reproducir**. El selector **Esqueleto** cambia entre el nuevo y el de v0.4 sin reiniciar la línea de tiempo. **Marcha v0.3** permite consultar el ciclo más antiguo. Puedes ajustar la velocidad, pausar, examinar los apoyos y exportar una valoración.
 
@@ -27,3 +33,5 @@ sh scripts/encode-character.sh
 ```
 
 Con `node scripts/capture.cjs --verify-only` puedes ejecutar solo la verificación en navegador. Las seis demostraciones se guardan en `demo/v05/`.
+
+Para comprobar la mascota en Chromium, ejecuta `node scripts/test-mascota.cjs` con el servidor en marcha.
