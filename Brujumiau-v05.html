@@ -484,7 +484,50 @@ function drawCharacterView(ctx, images, pose, view) {
   ctx.restore();
 }
 
-return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, characterAssets, makeCharacterRig, drawCharacterView};
+let turnBuffer;
+
+function drawCharacterTurn(ctx, images, rig, pose) {
+  if (!turnBuffer) {
+    turnBuffer = document.createElement('canvas');
+    turnBuffer.width = ctx.canvas.width;
+    turnBuffer.height = ctx.canvas.height;
+  }
+  const buffer = turnBuffer.getContext('2d');
+  buffer.clearRect(0, 0, turnBuffer.width, turnBuffer.height);
+  buffer.save();
+  // Add premultiplied layers on transparency before compositing once over the floor.
+  buffer.globalCompositeOperation = 'lighter';
+  for (const layer of pose.turn) {
+    buffer.globalAlpha = layer.opacity;
+    const oriented = { ...pose, facing: layer.facing };
+    if (layer.view) drawCharacterView(buffer, images, oriented, layer.view);
+    else {
+      // Draw the articulated layer at full opacity in isolation. Otherwise
+      // internal overlaps would accumulate at the transition.
+      buffer.save();
+      const cutout = getTurnCutout(turnBuffer);
+      cutout.clearRect(0, 0, turnBuffer.width, turnBuffer.height);
+      drawRig(cutout, rig, oriented);
+      buffer.drawImage(cutout.canvas, 0, 0);
+      buffer.restore();
+    }
+  }
+  buffer.restore();
+  ctx.drawImage(turnBuffer, 0, 0);
+}
+
+let turnCutout;
+
+function getTurnCutout(buffer) {
+  if (!turnCutout) {
+    turnCutout = document.createElement('canvas');
+    turnCutout.width = buffer.width;
+    turnCutout.height = buffer.height;
+  }
+  return turnCutout.getContext('2d');
+}
+
+return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, characterAssets, makeCharacterRig, drawCharacterTurn};
 })();
 modules["secuencias"] = (() => {
 const {Locomocion} = modules["locomocion"];
@@ -497,11 +540,29 @@ const ease = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const blend = (from, to, phase) => from + (to - from) * phase;
 const active = ['left', 'right', 'rise', 'halt', 'halt-sit', 'turn', 'eat', 'drink', 'auto', 'play'];
 
+const turnViews = [
+  { at: 0, view: null, direction: 1 },
+  { at: 0.13, view: 'stand-side', direction: 1 },
+  { at: 0.32, view: 'stand-quarter', direction: 1 },
+  { at: 0.50, view: 'stand-front', direction: 1 },
+  { at: 0.68, view: 'stand-quarter', direction: -1 },
+  { at: 0.87, view: 'stand-side', direction: -1 },
+  { at: 1, view: null, direction: -1 }
+];
+
+function turnLayers(progress, facing) {
+  const phase = clamp(progress);
+  const end = turnViews.findIndex((key, index) => index > 0 && phase <= key.at);
+  const a = turnViews[end - 1];
+  const b = turnViews[end];
+  const weight = ease((phase - a.at) / (b.at - a.at));
+  return [[a, 1 - weight], [b, weight]].map(([key, opacity]) => ({
+    view: key.view, facing: key.direction * facing, opacity
+  })).filter(layer => layer.opacity > 0);
+}
+
 function pivotPose(base, progress) {
   const facing = progress < 0.5 ? base.facing : -base.facing;
-  const frontality = 1 - Math.abs(2 * progress - 1);
-  const view = frontality > 0.81 ? 'stand-front' : frontality > 0.31 ? 'stand-quarter' :
-    frontality > 0.13 ? 'stand-side' : null;
   const feet = base.feet.map((foot, index) => {
     const u = ease((progress - index * 0.19) / 0.36);
     return {
@@ -510,7 +571,7 @@ function pivotPose(base, progress) {
       height: u === 1 ? 0 : 7 * Math.sin(Math.PI * u) ** 2
     };
   });
-  return { ...base, facing, view, feet };
+  return { ...base, facing, turn: turnLayers(progress, base.facing), feet };
 }
 
 function createTrack(x) {
@@ -673,6 +734,7 @@ function sampleTrack(track, time, direction) {
     ...sample,
     rig: rig && {
       ...rig, x: mirror(rig.x), facing: rig.facing * direction,
+      turn: rig.turn?.map(layer => ({ ...layer, facing: layer.facing * direction })),
       feet: rig.feet.map(foot => ({ ...foot, x: mirror(foot.x) }))
     },
     x: sample.x ?? rig.x,
@@ -683,10 +745,10 @@ function sampleTrack(track, time, direction) {
 
 const trackDuration = track => track.length / HZ;
 
-return {pivotPose, makeTracks, sampleTrack, trackDuration};
+return {turnLayers, pivotPose, makeTracks, sampleTrack, trackDuration};
 })();
 modules["lab"] = (() => {
-const {drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterView} = modules["rig"];
+const {drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn} = modules["rig"];
 const {makeTracks, sampleTrack, trackDuration} = modules["secuencias"];
 
 'use strict';
@@ -758,7 +820,7 @@ function draw(){if(!ready)return;
  for (const { type, x } of bowls) bowl(direction === 1 ? x : 700 - x, 315, type, false);if(a.prop==='ball'){let bx=direction===1?a.propX:700-a.propX;ellipse(bx,312,21,21,'#c383a3');ctx.strokeStyle='#9e527b';for(let i=-1;i<=1;i++){ctx.beginPath();ctx.ellipse(bx,312,10,20,i*.65,0,TAU);ctx.stroke()}}
  if (a.rig) {
    const useNew = $('rig-version').value === 'new';
-   if (useNew && a.rig.view) drawCharacterView(ctx, images, a.rig, a.rig.view);
+   if (useNew && a.rig.turn) drawCharacterTurn(ctx, images, newRig, a.rig);
    else drawRig(ctx, useNew ? newRig : rig, a.rig);
    if ($('debug').checked) for (const foot of a.rig.feet) {
      ellipse(foot.x, 333 - foot.height, 4, 4, foot.height ? '#b67542' : '#47755c');

@@ -294,7 +294,7 @@ const viewAnchors = {
   'sit-side': [0.49, 193]
 };
 
-export function drawCharacterView(ctx, images, pose, view) {
+function drawCharacterView(ctx, images, pose, view) {
   const image = images['pose-' + view];
   const [anchor, height] = viewAnchors[view];
   const width = height * image.width / image.height;
@@ -303,4 +303,47 @@ export function drawCharacterView(ctx, images, pose, view) {
   ctx.scale(view === 'stand-front' ? 1 : pose.facing, 1);
   ctx.drawImage(image, -width * anchor, -height, width, height);
   ctx.restore();
+}
+
+let turnBuffer;
+
+export function drawCharacterTurn(ctx, images, rig, pose) {
+  if (!turnBuffer) {
+    turnBuffer = document.createElement('canvas');
+    turnBuffer.width = ctx.canvas.width;
+    turnBuffer.height = ctx.canvas.height;
+  }
+  const buffer = turnBuffer.getContext('2d');
+  buffer.clearRect(0, 0, turnBuffer.width, turnBuffer.height);
+  buffer.save();
+  // Add premultiplied layers on transparency before compositing once over the floor.
+  buffer.globalCompositeOperation = 'lighter';
+  for (const layer of pose.turn) {
+    buffer.globalAlpha = layer.opacity;
+    const oriented = { ...pose, facing: layer.facing };
+    if (layer.view) drawCharacterView(buffer, images, oriented, layer.view);
+    else {
+      // Draw the articulated layer at full opacity in isolation. Otherwise
+      // internal overlaps would accumulate at the transition.
+      buffer.save();
+      const cutout = getTurnCutout(turnBuffer);
+      cutout.clearRect(0, 0, turnBuffer.width, turnBuffer.height);
+      drawRig(cutout, rig, oriented);
+      buffer.drawImage(cutout.canvas, 0, 0);
+      buffer.restore();
+    }
+  }
+  buffer.restore();
+  ctx.drawImage(turnBuffer, 0, 0);
+}
+
+let turnCutout;
+
+function getTurnCutout(buffer) {
+  if (!turnCutout) {
+    turnCutout = document.createElement('canvas');
+    turnCutout.width = buffer.width;
+    turnCutout.height = buffer.height;
+  }
+  return turnCutout.getContext('2d');
 }

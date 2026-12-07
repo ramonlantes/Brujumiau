@@ -46,7 +46,10 @@ test('Los cuencos conservan su posición durante la actividad y la secuencia com
 
 test('El giro recorre ambos cuartos y el frente antes de invertir la marcha', () => {
   const turn = tracks.turn.filter(frame => frame.phase === 'Gira cambiando los apoyos');
-  const views = turn.map(frame => frame.rig.view);
+  const views = turn.flatMap(frame => frame.rig.turn.map(layer => layer.view));
+  for (const frame of turn) {
+    assert.ok(Math.abs(frame.rig.turn.reduce((sum, layer) => sum + layer.opacity, 0) - 1) < 1e-10);
+  }
   for (const view of ['stand-side', 'stand-quarter', 'stand-front']) assert.ok(views.includes(view));
   assert.equal(turn[0].rig.facing, 1);
   assert.equal(turn.at(-1).rig.facing, -1);

@@ -60,7 +60,10 @@ async function verify(page) {
 }
 
 async function capture(page) {
-  for (const clip of ['right', 'rise', 'turn', 'eat', 'drink', 'halt-sit']) {
+  const clips = ['right', 'rise', 'turn', 'eat', 'drink', 'halt-sit'];
+  const selected = process.argv.find(arg => arg.startsWith('--clip='))?.slice(7);
+  if (selected) assert.ok(clips.includes(selected), 'Clip de captura desconocido');
+  for (const clip of selected ? [selected] : clips) {
     const directory = path.join(framesRoot, clip);
     await fs.mkdir(directory, { recursive: true });
     await page.locator(`[data-clip="${clip}"]`).click();

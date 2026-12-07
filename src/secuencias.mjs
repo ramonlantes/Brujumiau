@@ -8,11 +8,29 @@ const ease = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const blend = (from, to, phase) => from + (to - from) * phase;
 const active = ['left', 'right', 'rise', 'halt', 'halt-sit', 'turn', 'eat', 'drink', 'auto', 'play'];
 
+const turnViews = [
+  { at: 0, view: null, direction: 1 },
+  { at: 0.13, view: 'stand-side', direction: 1 },
+  { at: 0.32, view: 'stand-quarter', direction: 1 },
+  { at: 0.50, view: 'stand-front', direction: 1 },
+  { at: 0.68, view: 'stand-quarter', direction: -1 },
+  { at: 0.87, view: 'stand-side', direction: -1 },
+  { at: 1, view: null, direction: -1 }
+];
+
+export function turnLayers(progress, facing) {
+  const phase = clamp(progress);
+  const end = turnViews.findIndex((key, index) => index > 0 && phase <= key.at);
+  const a = turnViews[end - 1];
+  const b = turnViews[end];
+  const weight = ease((phase - a.at) / (b.at - a.at));
+  return [[a, 1 - weight], [b, weight]].map(([key, opacity]) => ({
+    view: key.view, facing: key.direction * facing, opacity
+  })).filter(layer => layer.opacity > 0);
+}
+
 export function pivotPose(base, progress) {
   const facing = progress < 0.5 ? base.facing : -base.facing;
-  const frontality = 1 - Math.abs(2 * progress - 1);
-  const view = frontality > 0.81 ? 'stand-front' : frontality > 0.31 ? 'stand-quarter' :
-    frontality > 0.13 ? 'stand-side' : null;
   const feet = base.feet.map((foot, index) => {
     const u = ease((progress - index * 0.19) / 0.36);
     return {
@@ -21,7 +39,7 @@ export function pivotPose(base, progress) {
       height: u === 1 ? 0 : 7 * Math.sin(Math.PI * u) ** 2
     };
   });
-  return { ...base, facing, view, feet };
+  return { ...base, facing, turn: turnLayers(progress, base.facing), feet };
 }
 
 function createTrack(x) {
@@ -184,6 +202,7 @@ export function sampleTrack(track, time, direction) {
     ...sample,
     rig: rig && {
       ...rig, x: mirror(rig.x), facing: rig.facing * direction,
+      turn: rig.turn?.map(layer => ({ ...layer, facing: layer.facing * direction })),
       feet: rig.feet.map(foot => ({ ...foot, x: mirror(foot.x) }))
     },
     x: sample.x ?? rig.x,

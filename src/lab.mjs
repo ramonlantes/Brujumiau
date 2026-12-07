@@ -1,4 +1,4 @@
-import { drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterView } from './rig.mjs';
+import { drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn } from './rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from './secuencias.mjs';
 
 'use strict';
@@ -70,7 +70,7 @@ function draw(){if(!ready)return;
  for (const { type, x } of bowls) bowl(direction === 1 ? x : 700 - x, 315, type, false);if(a.prop==='ball'){let bx=direction===1?a.propX:700-a.propX;ellipse(bx,312,21,21,'#c383a3');ctx.strokeStyle='#9e527b';for(let i=-1;i<=1;i++){ctx.beginPath();ctx.ellipse(bx,312,10,20,i*.65,0,TAU);ctx.stroke()}}
  if (a.rig) {
    const useNew = $('rig-version').value === 'new';
-   if (useNew && a.rig.view) drawCharacterView(ctx, images, a.rig, a.rig.view);
+   if (useNew && a.rig.turn) drawCharacterTurn(ctx, images, newRig, a.rig);
    else drawRig(ctx, useNew ? newRig : rig, a.rig);
    if ($('debug').checked) for (const foot of a.rig.feet) {
      ellipse(foot.x, 333 - foot.height, 4, 4, foot.height ? '#b67542' : '#47755c');

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Revisión del giro de v0.5
+
+- Interpolación entre las vistas del giro con apoyo en la misma línea del suelo y GIF actualizado.
+
 ## v0.5
 
 - Láminas originales y recortes PNG de piezas y poses con alfa limpio.
