@@ -52,12 +52,11 @@ function createTrack(x) {
   const still = (seconds, phase, extra = {}) => append(seconds, () => ({
     rig: cat.pose(), phase, ...extra
   }));
-  function walk(x, prop, brakeAt) {
-    cat.moveTo(x, { speed: 113, acceleration: 228 });
-    let count = 0;
+  function walk(x, prop, brakeX) {
+    cat.moveTo(x, { speed: 94, acceleration: 188 });
     while (cat.route) {
-      if (count === brakeAt) cat.stop();
-      const phase = count++ < 35 ? 'Inicia la marcha' : 'Camina';
+      if (brakeX !== undefined && (cat.x - brakeX) * cat.route.direction >= 0) cat.stop();
+      const phase = cat.route.time < cat.route.ramp ? 'Inicia la marcha' : 'Camina';
       samples.push({ rig: cat.update(1 / HZ), phase, prop });
     }
   }
@@ -219,7 +218,7 @@ export function makeTracks() {
     } else {
       if (clip === 'rise') track.rise();
       else track.still(0.55, 'De pie');
-      track.walk(520, undefined, (clip === 'halt' || clip === 'halt-sit') ? 215 : undefined);
+      track.walk(520, undefined, (clip === 'halt' || clip === 'halt-sit') ? 350 : undefined);
       track.plantNeutral();
       track.still(0.55, 'De pie');
       if (clip === 'halt-sit') track.sit();

@@ -169,3 +169,12 @@ test('La marcha conserva el ancho local de la suela e impide invertir los contac
     }
   }
 });
+
+test('La marcha pausada conserva la distancia y frena junto al mismo punto', () => {
+  const walk = tracks.right;
+  const speed = walk.slice(1).map((frame, i) => (frame.rig.x - walk[i].rig.x) * 120);
+  assert.ok(Math.max(...speed) > 93 && Math.max(...speed) < 95);
+  assert.equal(walk.at(-1).rig.x, 520);
+  const stopped = tracks.halt.at(-1).rig.x;
+  assert.ok(stopped > 372 && stopped < 376);
+});
