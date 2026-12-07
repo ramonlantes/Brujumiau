@@ -194,7 +194,7 @@ export function continuousPawTargets(pose) {
   return feet;
 }
 
-function pawDeformation(x, feet) {
+export function pawDeformation(x, y, feet, strength = 1) {
   const next = feet.findIndex(foot => x <= foot.from);
   if (next === 0 || next === -1) {
     const edge = feet[next === 0 ? 0 : feet.length - 1];
@@ -202,16 +202,23 @@ function pawDeformation(x, feet) {
   }
   const a = feet[next - 1];
   const b = feet[next];
-  return blendPoints([a.to - a.from, a.dy], [b.to - b.from, b.dy],
-    (x - a.from) / (b.from - a.from));
+  // Keep the sole locally rigid. Spread the difference in displacement
+  // through the gap between the feet, tapering the effect up the ankles.
+  const sourceGap = b.from - a.from;
+  const targetGap = b.to - a.to;
+  const band = Math.min(20, (Math.min(sourceGap, targetGap) - 4) / 2) * weight(y, 288, 23) * strength;
+  const t = Math.max(0, Math.min(1, (x - a.from - band) / (sourceGap - 2 * band)));
+  return blendPoints([a.to - a.from, a.dy], [b.to - b.from, b.dy], t);
 }
 
 function drawContinuousRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
   const mesh = rig.continuousMesh;
   const feet = continuousPawTargets(pose);
+  const strideOffset = Math.max(...feet.map(foot => Math.abs(foot.to - foot.from)));
+  const soleStrength = weight(strideOffset, 10, 9);
   const target = mesh.points.map(([x, y]) => {
-    const [dx, dy] = pawDeformation(x, feet);
+    const [dx, dy] = pawDeformation(x, y, feet, soleStrength);
     const lower = weight(y, 263, 43);
     const rump = (1 - weight(x, 184, 110)) * (1 - lower);
     const torso = weight(y, 154, 43) * (1 - lower);

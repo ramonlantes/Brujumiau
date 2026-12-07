@@ -21,7 +21,7 @@ La cabeza se articula en el cuello (309, 182), el torso en el hombro (294, 193) 
 
 ## Verificación
 
-- Dieciséis pruebas de Node.js cubren los apoyos y el frenado de v0.4, la inversión de marcha y el reposo sentado.
+- Diecisiete pruebas de Node.js cubren los apoyos y el frenado de v0.4, la inversión de marcha y el reposo sentado.
 - Las pruebas de Chromium validan el selector de esqueletos sobre el mismo instante, reproducción, pausa, velocidad, evaluación, el laboratorio modular y el HTML autónomo sin red con perfil Pixel 7 emulado. También comparan los fotogramas de comer, beber, cabeza y parpadeo con ambos esqueletos.
 - Los seis GIF provienen de muestras del lienzo real a 20 fps. Queda pendiente la prueba de apertura local en un Android físico.
 
@@ -29,7 +29,7 @@ La cabeza se articula en el cuello (309, 182), el torso en el hombro (294, 193) 
 
 - El giro usa poses laterales, de tres cuartos y frontales registradas al suelo. Los apoyos se recolocan durante el giro y enlazan con el mismo motor de marcha. Las ilustraciones de las vistas intermedias son fijas, En la revisión del giro, las vistas contiguas se interpolan con sus anclajes en el suelo. Entre tres cuartos y frente, una corrección horizontal gradual aproxima la cabeza sin deformar las suelas. Entre perfil y tres cuartos se registran localmente cabeza, lomo y cola en ambos sentidos. El solape puede dejar un doble contorno breve y el apoyo calculado no mueve individualmente las patas dibujadas dentro de esas vistas. Para una rotación continua hacen falta poses intermedias adicionales o piezas independientes también en vistas frontal y de tres cuartos.
 - El sentado recoloca los apoyos de forma escalonada antes de transferir el peso a la cadera. El último tramo enlaza el esqueleto con el torso y la cola de la referencia lateral sentada, conservando la cabeza articulada. El registro local aproxima la posición de cola y cadera al sentarse y al levantarse. Todavía puede verse un breve solape de líneas interiores en la zona de la cadera. Las patas de la pose final forman parte de la ilustración.
-- La marcha usa una sola ilustración lateral, `feed-0.webp`, tanto de pie como en movimiento. Los apoyos deforman localmente la imagen, con un orden mínimo entre patas que evita invertir la malla. Con este arte plano todavía puede apreciarse estiramiento en algunos pasos. Las capas recortadas permanecen disponibles para referencia y la opción v0.4 conserva su renderizador de comparación.
+- La marcha usa una sola ilustración lateral, `feed-0.webp`, tanto de pie como en movimiento. Los apoyos deforman localmente la imagen, con un orden mínimo entre patas que evita invertir la malla. Las suelas tienen una zona de traslación uniforme y el ajuste se reparte entre los pies. Con este arte plano todavía puede apreciarse estiramiento en las piernas. Las capas recortadas permanecen disponibles para referencia y la opción v0.4 conserva su renderizador de comparación.
 - Después de acercarse al cuenco, el esqueleto nuevo prepara la posición de cabeza y cuello y enlaza con la primera ilustración original mientras los apoyos y el cuenco permanecen fijos. Se conservan el descenso, la mandíbula y los lamidos. El registro local aproxima los contornos de cola, cabeza y hombro antes de mezclar ambas ilustraciones. Todavía puede verse un leve solape en las líneas interiores donde difiere el dibujo.
 
 La aprobación artística queda pendiente de revisión humana. La comparación con v0.4 sigue disponible desde el selector y en el HTML anterior.

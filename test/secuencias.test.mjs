@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { continuousPawTargets, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
+import { continuousPawTargets, pawDeformation, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -150,4 +150,22 @@ test('La vista frontal acompaña el giro de la cabeza sin arrastrar cola ni apoy
   assert.ok(Math.abs(turnFrontOffset(-69, 185, false)[0]) < 2);
   assert.ok(turnFrontOffset(35, 332, false).every(value => value === 0));
   assert.ok(turnFrontOffset(35, 332, true).every(value => value === 0));
+});
+
+test('La marcha conserva el ancho local de la suela e impide invertir los contactos', () => {
+  for (const frame of tracks.right.filter(frame => frame.rig.moving)) {
+    const feet = continuousPawTargets(frame.rig);
+    for (const foot of feet) {
+      const first = pawDeformation(foot.from - 5, 319, feet);
+      const last = pawDeformation(foot.from + 5, 319, feet);
+      assert.ok(first.every((value, i) => Math.abs(value - last[i]) < 1e-8));
+      assert.ok(Math.abs(first[0] - (foot.to - foot.from)) < 1e-8);
+      assert.ok(Math.abs(first[1] - foot.dy) < 1e-8);
+    }
+    for (let x = 25; x < 385; x += 2) {
+      const current = x + pawDeformation(x, 319, feet)[0];
+      const next = x + 2 + pawDeformation(x + 2, 319, feet)[0];
+      assert.ok(next > current);
+    }
+  }
 });
