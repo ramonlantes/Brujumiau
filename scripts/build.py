@@ -42,7 +42,7 @@ build(original, (original / "lab.js").read_text(), '<script src="lab.js"></scrip
       root / "Brujumiau-v03.html")
 
 game = "'use strict';\nconst modules = {};\n" + "\n".join(
-    bundle(file, file) for file in ("locomocion", "rig", "mascota-estado", "mascota")
+    bundle(file, file) for file in ("locomocion", "rig", "mascota-estado", "mascota-preferencias", "mascota")
 )
 build(root, "{\n" + game + "\n}", '<script type="module" src="src/mascota.mjs"></script>',
       root / "Brujumiau-mascota.html", entry="mascota.html", style="mascota.css",

@@ -22,7 +22,12 @@ async function main() {
     assert.match(await page.getByRole('status').textContent(), /comida/);
     await page.getByRole('button', { name: 'Pausar' }).click();
     assert.equal(await food.isDisabled(), true);
+    await page.getByRole('button', { name: 'Derecha' }).click();
+    await page.reload();
     await page.getByRole('button', { name: 'Reanudar' }).click();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('brujumiau-habitacion-v1'))),
+      { paused: false, toyX: 455 });
+    await food.click();
     await page.waitForFunction(() => document.getElementById('state').textContent.includes('cuenco'));
     if (process.env.BRUJUMIAU_SCREENSHOT) {
       await page.screenshot({ path: process.env.BRUJUMIAU_SCREENSHOT });
@@ -40,6 +45,11 @@ async function main() {
     const html = await fs.readFile(path.join(__dirname, '../Brujumiau-mascota.html'), 'utf8');
     await standalone.setContent(html);
     await standalone.getByRole('button', { name: 'Reanudar' }).click();
+    await standalone.getByRole('button', { name: 'Izquierda' }).click();
+    await standalone.getByRole('button', { name: 'Jugar con el ovillo' }).click();
+    assert.match(await standalone.getByRole('status').textContent(), /ovillo/);
+    await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('juega'));
+    await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('mira a su alrededor'));
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /agua/);
     assert.deepEqual(requests, []);

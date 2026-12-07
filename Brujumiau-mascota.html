@@ -22,15 +22,18 @@ a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 canvas { display: block; width: 100%; height: auto; }
 .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; }
 .scene-bar p { font-size: .95rem; }
-.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: 1rem; }
+.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem; }
 button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; border-radius: 12px; font: inherit; color: #284233; background: #e6eddf; cursor: pointer; }
 button:hover:not(:disabled) { background: #d7e4d3; }
 button:focus-visible, a:focus-visible { outline: 3px solid #547961; outline-offset: 3px; }
 button:disabled { opacity: .55; cursor: default; }
+.placements { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0 0; padding: .5rem .65rem .65rem; border: 1px solid #d5c7b2; border-radius: 12px; }
+.placements legend { padding: 0 .3rem; color: #536657; font-size: .88rem; }
+.placements button { min-width: 5rem; background: #fffaf0; }
 .reply { margin-top: .65rem; min-height: 2lh; color: #536657; font-size: .94rem; }
 @media (max-width: 410px) {
   main { width: calc(100% - 1.25rem); }
-  .actions { gap: .35rem; }
+  .actions { grid-template-columns: repeat(2, 1fr); gap: .35rem; }
   .actions button { font-size: .84rem; padding-inline: .35rem; }
 }
 </style>
@@ -56,7 +59,14 @@ button:disabled { opacity: .55; cursor: default; }
       <button type="button" data-invite="hello" disabled>Saludar</button>
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
       <button type="button" data-invite="water" disabled>Ofrecer agua</button>
+      <button type="button" data-invite="play" disabled>Jugar con el ovillo</button>
     </section>
+    <fieldset class="placements">
+      <legend>Colocar el ovillo</legend>
+      <button type="button" data-place="left" disabled>Izquierda</button>
+      <button type="button" data-place="center" disabled>Centro</button>
+      <button type="button" data-place="right" disabled>Derecha</button>
+    </fieldset>
     <p id="reply" class="reply" role="status"></p>
   </main>
   <script>
@@ -788,15 +798,25 @@ const offsets = Object.fromEntries(parts.map(part => [part.id, (part.home - AX) 
 const mouthReach = (439 - AX) * SCALE;
 const pace = { speed: 94, acceleration: 188 };
 const mealDuration = 4;
+const playDuration = 2.4;
+const nudgeAt = 0.45;
+const rollDuration = 0.9;
+const toyReach = 113;
+const toySlots = { left: 245, center: 350, right: 455 };
+const toyMin = 180;
+const toyMax = 520;
+const clampToy = x => Math.max(toyMin, Math.min(toyMax, x));
 const signs = {
   food: 'Brujumiau va hacia la comida.',
   water: 'Brujumiau va hacia el agua.',
-  hello: 'Brujumiau se acerca a verte.'
+  hello: 'Brujumiau se acerca a verte.',
+  play: 'Dejas el ovillo en la alfombra. Brujumiau se acerca.'
 };
 
 class Mascota {
-  constructor({ random = Math.random } = {}) {
+  constructor({ random = Math.random, toyX = null } = {}) {
     this.random = random;
+    this.toy = Number.isFinite(toyX) ? { x: clampToy(toyX), angle: 0 } : null;
     this.cat = new Locomocion({ x: 350, stride: 54, lift: 9, offsets });
     this.enter('idle', 7);
   }
@@ -809,19 +829,32 @@ class Mascota {
     this.enter('idle', 8 + this.random() * 7);
   }
 
+  face(direction) {
+    if (this.cat.facing === direction) return;
+    this.cat.facing = direction;
+    for (const foot of this.cat.feet) foot.x = this.cat.x + foot.offset * direction;
+  }
+
+  placeToy(slot) {
+    if (!Object.hasOwn(toySlots, slot)) throw new RangeError('Lugar desconocido');
+    if (this.state.kind === 'playing' ||
+        (this.state.kind === 'walking' && this.state.action === 'play')) return false;
+    this.toy = { x: toySlots[slot], angle: 0 };
+    return true;
+  }
+
   walk(x, action = null) {
     this.enter('walking', Infinity, action);
-    const previous = this.cat.pose();
-    if (this.cat.directionTo(x) !== previous.facing) {
-      // Reorient the reference pose before moving in the opposite direction.
-      for (const foot of this.cat.feet) foot.x = this.cat.x + foot.offset * -previous.facing;
-    }
+    this.face(this.cat.directionTo(x));
     this.cat.moveTo(x, {
       ...pace,
       onArrival: () => {
         if (bowls[action]) {
-          this.cat.facing = bowls[action].facing;
+          this.face(bowls[action].facing);
           this.enter('meal', mealDuration, action);
+        } else if (action === 'play') {
+          this.face(this.toy.direction);
+          this.enter('playing', playDuration, action);
         } else if (action === 'hello') {
           this.enter('greeting', 3);
         } else {
@@ -835,10 +868,20 @@ class Mascota {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
-    if (kind === 'walking' || kind === 'meal') return 'Brujumiau está ocupado. Puedes esperar aquí.';
-    const bowl = bowls[action];
-    const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
-    this.walk(x, action);
+    if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
+    if (action === 'play') {
+      const preferred = this.cat.x <= 350 ? 1 : -1;
+      const x = this.toy?.x ?? Math.max(toyMin + 42, Math.min(toyMax - 42,
+        this.cat.x + preferred * (toyReach + 54)));
+      // Approach outer placements from the center of the room.
+      const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
+      this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
+      this.walk(x - direction * toyReach, action);
+    } else {
+      const bowl = bowls[action];
+      const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
+      this.walk(x, action);
+    }
     return signs[action];
   }
 
@@ -850,6 +893,12 @@ class Mascota {
       return;
     }
     current.time += seconds;
+    if (current.kind === 'playing') {
+      const phase = Math.max(0, Math.min(1, (current.time - nudgeAt) / rollDuration));
+      const distance = this.toy.direction * 42 * (1 - (1 - phase) ** 2);
+      this.toy.x = clampToy(this.toy.start + distance);
+      this.toy.angle = (this.toy.x - this.toy.start) / 16;
+    }
     if (current.time < current.duration) return;
     if (current.kind !== 'idle') {
       this.idle();
@@ -866,6 +915,16 @@ class Mascota {
     const { kind, action, time } = this.state;
     const pose = this.cat.pose();
     if (kind === 'resting') return { pose, sprite: 'sleep' };
+    if (kind === 'playing') {
+      const phase = Math.max(0, Math.min(1, (time - 0.16) / 0.58));
+      const reach = Math.sin(Math.PI * phase) ** 2;
+      if (reach > 0) {
+        const paw = pose.feet.find(foot => foot.id === 'delantera-cercana');
+        paw.x += pose.facing * 12 * reach;
+        paw.height += 5 * reach;
+        pose.head += 0.07 * reach;
+      }
+    }
     if (kind === 'greeting') {
       pose.head = Math.sin(time * Math.PI) * 0.04;
     }
@@ -881,9 +940,35 @@ class Mascota {
   }
 }
 
-return {bowls, Mascota};
+return {bowls, toySlots, Mascota};
+})();
+modules["mascota-preferencias"] = (() => {
+const key = 'brujumiau-habitacion-v1';
+
+function loadRoom(storage, reducedMotion) {
+  try {
+    const saved = JSON.parse(storage()?.getItem(key));
+    return {
+      paused: typeof saved?.paused === 'boolean' ? saved.paused : reducedMotion,
+      toyX: Number.isFinite(saved?.toyX) ? saved.toyX : null
+    };
+  } catch {
+    return { paused: reducedMotion, toyX: null };
+  }
+}
+
+function saveRoom(storage, paused, toyX) {
+  try {
+    storage()?.setItem(key, JSON.stringify({ paused, toyX }));
+  } catch {
+    // The room remains usable when private or local-file storage is blocked.
+  }
+}
+
+return {loadRoom, saveRoom};
 })();
 modules["mascota"] = (() => {
+const {loadRoom, saveRoom} = modules["mascota-preferencias"];
 const {Mascota, bowls} = modules["mascota-estado"];
 const {drawRig, makeWalkingRig, SCALE, FLOOR, GROUND} = modules["rig"];
 
@@ -894,11 +979,15 @@ const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
 const actions = [...document.querySelectorAll('[data-invite]')];
 const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
-const pet = new Mascota();
+const placements = [...document.querySelectorAll('[data-place]')];
+const storage = () => window.localStorage;
+const initial = loadRoom(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
+const pet = new Mascota({ toyX: initial.toyX });
 const stateText = {
   idle: 'Brujumiau mira a su alrededor.',
   walking: 'Brujumiau pasea por la habitación.',
   greeting: 'Brujumiau te ha visto.',
+  playing: 'Brujumiau juega con el ovillo.',
   resting: 'Brujumiau duerme.',
   meal: 'Brujumiau se ha acercado a un cuenco.'
 };
@@ -986,6 +1075,22 @@ function drawBowl(x, water, front) {
   ctx.fill();
 }
 
+function drawToy(toy) {
+  oval(ctx, toy.x, 332, 19, 5, '#62402025');
+  ctx.save();
+  ctx.translate(toy.x, 316);
+  ctx.rotate(toy.angle);
+  oval(ctx, 0, 0, 16, 16, '#a46073');
+  ctx.strokeStyle = '#e5abba';
+  ctx.lineWidth = 1.6;
+  for (const tilt of [-0.75, 0, 0.75]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 14, tilt, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawCat(images, rig, { pose, sprite, lap }) {
   oval(ctx, pose.x, FLOOR + 1, sprite === 'sleep' ? 100 : 119, 11, '#62402025');
   if (!sprite) {
@@ -1014,7 +1119,7 @@ async function start() {
   })));
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = initial.paused;
   let previous = null;
   let lastKind;
   let needsDraw = true;
@@ -1026,13 +1131,36 @@ async function start() {
     for (const button of actions) button.disabled = paused;
   }
 
+  const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null);
   pause.disabled = false;
   setPause(paused);
-  pause.addEventListener('click', () => setPause(!paused));
-  for (const button of actions) {
-    button.addEventListener('click', () => { reply.textContent = pet.invite(button.dataset.invite); });
+  pause.addEventListener('click', () => {
+    setPause(!paused);
+    remember();
+  });
+  for (const button of placements) {
+    button.disabled = false;
+    button.addEventListener('click', () => {
+      if (!pet.placeToy(button.dataset.place)) {
+        reply.textContent = 'Brujumiau está usando el ovillo.';
+        return;
+      }
+      reply.textContent = 'Has dejado el ovillo en la alfombra.';
+      needsDraw = true;
+      remember();
+    });
   }
-  document.addEventListener('visibilitychange', () => { previous = null; });
+  for (const button of actions) {
+    button.addEventListener('click', () => {
+      reply.textContent = pet.invite(button.dataset.invite);
+      remember();
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    previous = null;
+    if (document.hidden) remember();
+  });
+  window.addEventListener('pagehide', remember);
   if (typeof EMBEDDED !== 'undefined') document.getElementById('lab-link').hidden = true;
 
   function frame(now) {
@@ -1043,9 +1171,11 @@ async function start() {
       drawBowl(bowls.food.x, false, false);
       drawBowl(bowls.water.x, true, false);
       drawCat(images, rig, pet.appearance());
+      if (pet.toy) drawToy(pet.toy);
       drawBowl(bowls.food.x, false, true);
       drawBowl(bowls.water.x, true, true);
       if (lastKind !== pet.state.kind) {
+        if (lastKind === 'playing') remember();
         lastKind = pet.state.kind;
         status.textContent = stateText[lastKind];
       }

@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## Habitación con preferencias locales
+
+- El ovillo puede colocarse a la izquierda, en el centro o a la derecha de la alfombra.
+- La pausa y la posición del juguete se recuerdan en el navegador cuando su almacenamiento está disponible.
+
+## Juego con el ovillo
+
+- Invitación voluntaria para que Brujumiau se acerque al ovillo y lo empuje. Disponible también sin red.
+
 ## Primera mascota jugable
 
 - Habitación, paseo autónomo, descanso e invitaciones a saludar, comer y beber.
