@@ -142,6 +142,43 @@ function drawCat(images, rig, { pose, sprite, lap }) {
   ctx.restore();
 }
 
+function setupInstallation() {
+  const labLink = document.getElementById('lab-link');
+  if (typeof EMBEDDED !== 'undefined') {
+    labLink.hidden = true;
+    return;
+  }
+
+  const showLab = () => { labLink.hidden = !navigator.onLine; };
+  showLab();
+  window.addEventListener('online', showLab);
+  window.addEventListener('offline', showLab);
+
+  if (!('serviceWorker' in navigator) || !isSecureContext) return;
+  const install = document.getElementById('install');
+  let promptEvent;
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    promptEvent = event;
+    install.hidden = false;
+  });
+  install.addEventListener('click', async () => {
+    const request = promptEvent;
+    promptEvent = undefined;
+    install.hidden = true;
+    if (request) await request.prompt();
+  });
+  window.addEventListener('appinstalled', () => {
+    promptEvent = undefined;
+    install.hidden = true;
+  });
+  navigator.serviceWorker.register('./mascota-sw.js').catch(() => {
+    // The room still works online if service workers are disabled.
+  });
+}
+
+setupInstallation();
+
 async function start() {
   const images = Object.fromEntries(await Promise.all(names.map(async name => {
     const image = new Image();
@@ -208,7 +245,6 @@ async function start() {
     if (document.hidden) remember();
   });
   window.addEventListener('pagehide', remember);
-  if (typeof EMBEDDED !== 'undefined') document.getElementById('lab-link').hidden = true;
 
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#f5efe5">
   <style>:root {
   color-scheme: light;
   font-family: system-ui, sans-serif;
@@ -17,6 +17,8 @@ header { display: flex; align-items: end; justify-content: space-between; gap: .
 h1 { margin: 0; font: 600 clamp(2.4rem, 7vw, 4.2rem)/1 Georgia, serif; letter-spacing: -.05em; }
 p { margin: 0; }
 header p { color: #5d6758; margin-top: .55rem; }
+.header-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .45rem .7rem; }
+[hidden] { display: none !important; }
 a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 .scene { overflow: hidden; border: 1px solid #d5c7b2; border-radius: 22px; background: #fffaf0; box-shadow: 0 16px 38px #54412615; }
 canvas { display: block; width: 100%; height: auto; }
@@ -40,7 +42,7 @@ button:disabled { opacity: .55; cursor: default; }
   .actions button { font-size: .84rem; padding-inline: .35rem; }
 }
 </style>
-  <title>Brujumiau</title>
+  <link rel="icon" href="data:,"><title>Brujumiau</title>
 </head>
 <body>
   <main>
@@ -49,7 +51,10 @@ button:disabled { opacity: .55; cursor: default; }
         <h1>Brujumiau</h1>
         <p>Un rato juntos, a su ritmo.</p>
       </div>
-      <a id="lab-link" href="index.html">Laboratorio</a>
+      <div class="header-links">
+        <a id="lab-link" href="index.html">Laboratorio</a>
+        <button id="install" type="button" hidden>Instalar</button>
+      </div>
     </header>
     <section class="scene" aria-label="Habitación de Brujumiau">
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
@@ -1125,6 +1130,43 @@ function drawCat(images, rig, { pose, sprite, lap }) {
   ctx.restore();
 }
 
+function setupInstallation() {
+  const labLink = document.getElementById('lab-link');
+  if (typeof EMBEDDED !== 'undefined') {
+    labLink.hidden = true;
+    return;
+  }
+
+  const showLab = () => { labLink.hidden = !navigator.onLine; };
+  showLab();
+  window.addEventListener('online', showLab);
+  window.addEventListener('offline', showLab);
+
+  if (!('serviceWorker' in navigator) || !isSecureContext) return;
+  const install = document.getElementById('install');
+  let promptEvent;
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    promptEvent = event;
+    install.hidden = false;
+  });
+  install.addEventListener('click', async () => {
+    const request = promptEvent;
+    promptEvent = undefined;
+    install.hidden = true;
+    if (request) await request.prompt();
+  });
+  window.addEventListener('appinstalled', () => {
+    promptEvent = undefined;
+    install.hidden = true;
+  });
+  navigator.serviceWorker.register('./mascota-sw.js').catch(() => {
+    // The room still works online if service workers are disabled.
+  });
+}
+
+setupInstallation();
+
 async function start() {
   const images = Object.fromEntries(await Promise.all(names.map(async name => {
     const image = new Image();
@@ -1191,7 +1233,6 @@ async function start() {
     if (document.hidden) remember();
   });
   window.addEventListener('pagehide', remember);
-  if (typeof EMBEDDED !== 'undefined') document.getElementById('lab-link').hidden = true;
 
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {

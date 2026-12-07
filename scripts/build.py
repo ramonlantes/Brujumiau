@@ -1,5 +1,6 @@
 """Build both offline laboratories from local artwork and source."""
 from base64 import b64encode
+from hashlib import sha256
 from pathlib import Path
 import json
 import re
@@ -10,6 +11,10 @@ root = Path(__file__).resolve().parents[1]
 def build(directory, source, tag, output, entry="index.html", style="style.css", include=None):
     html = (directory / entry).read_text()
     css = (directory / style).read_text()
+    if entry == "mascota.html":
+        html = re.sub(r'^  <link rel="(?:icon|manifest|apple-touch-icon)"[^>]+>\n',
+                      '', html, flags=re.M)
+        html = html.replace('<title>Brujumiau</title>', '<link rel="icon" href="data:,"><title>Brujumiau</title>')
     images = {
         file.stem: "data:" + guess_type(file.name)[0] + ";base64," + b64encode(file.read_bytes()).decode()
         for file in sorted((directory / "assets").glob("*.webp")) +
@@ -47,3 +52,13 @@ game = "'use strict';\nconst modules = {};\n" + "\n".join(
 build(root, "{\n" + game + "\n}", '<script type="module" src="src/mascota.mjs"></script>',
       root / "Brujumiau-mascota.html", entry="mascota.html", style="mascota.css",
       include={"sleep", *(f"feed-{i}" for i in range(6))})
+
+worker = root / "mascota-sw.js"
+worker_source = worker.read_text()
+version_line = r"const CACHE_VERSION = '[^']+';"
+stable_source = re.sub(version_line, "const CACHE_VERSION = 'pending';", worker_source)
+files = re.search(r"const files = \[(.*?)\];", worker_source, re.S).group(1)
+fingerprint = sha256(stable_source.encode())
+for file in re.findall(r"'([^']+)'", files):
+    fingerprint.update((root / file).read_bytes())
+worker.write_text(re.sub(version_line, f"const CACHE_VERSION = '{fingerprint.hexdigest()[:16]}';", worker_source))

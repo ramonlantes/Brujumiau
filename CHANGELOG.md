@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Habitación instalable
+
+- Acceso a la pantalla de inicio y reapertura sin red después de la primera carga en HTTPS o localhost.
+- El archivo autónomo sigue disponible para abrir la habitación directamente.
+
 ## Compañía autónoma
 
 - Brujumiau puede beber y jugar con un ovillo colocado por iniciativa propia.
