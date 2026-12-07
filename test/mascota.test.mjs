@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Mascota, bowls } from '../src/mascota-estado.mjs';
+import { loadRoom, saveRoom } from '../src/mascota-preferencias.mjs';
+import { Mascota, bowls, toySlots } from '../src/mascota-estado.mjs';
 import { AX, SCALE } from '../src/rig.mjs';
 
 function advance(pet, seconds) {
@@ -60,7 +61,7 @@ test('El ovillo espera a Brujumiau, rueda con el empujón y permite volver a jug
   advance(pet, 0.25);
   assert.equal(pet.toy.x, x);
   assert.equal(pet.state.kind, 'walking');
-  advance(pet, 0.85);
+  for (let frame = 0; frame < 360 && pet.state.kind === 'walking'; frame++) pet.update(1 / 120);
   assert.equal(pet.state.kind, 'playing');
   assert.match(pet.invite('play'), /ocupado/);
   assert.equal(pet.toy.x, x);
@@ -70,7 +71,9 @@ test('El ovillo espera a Brujumiau, rueda con el empujón y permite volver a jug
   assert.equal(pet.toy.x, x + 42);
   advance(pet, 1.5);
   assert.equal(pet.state.kind, 'idle');
+  assert.ok(pet.placeToy('left'));
   assert.match(pet.invite('play'), /ovillo/);
+  assert.equal(pet.toy.x, toySlots.left);
   assert.ok(pet.toy.direction < 0);
 });
 
@@ -80,4 +83,31 @@ test('Invitar al ovillo durante el descanso no lo interrumpe ni coloca el juguet
   assert.match(pet.invite('play'), /descansando/);
   assert.equal(pet.state.kind, 'resting');
   assert.equal(pet.toy, null);
+});
+
+test('La colocación elige el próximo punto de juego y no interrumpe el descanso', () => {
+  const pet = new Mascota({ random: () => 0 });
+  pet.update(7);
+  assert.ok(pet.placeToy('center'));
+  assert.equal(pet.state.kind, 'resting');
+  assert.equal(pet.toy.x, toySlots.center);
+  assert.match(pet.invite('play'), /descansando/);
+  pet.update(9);
+  pet.invite('play');
+  assert.equal(pet.toy.x, toySlots.center);
+  assert.equal(pet.placeToy('right'), false);
+  assert.equal(pet.toy.x, toySlots.center);
+});
+
+test('El guardado solo conserva pausa y ovillo y tolera almacenamiento bloqueado', () => {
+  let data;
+  const storage = () => ({ getItem: () => data ?? null, setItem: (_, value) => { data = value; } });
+  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null });
+  saveRoom(storage, false, 455);
+  assert.deepEqual(loadRoom(storage, true), { paused: false, toyX: 455 });
+  data = '{"paused":"yes","toyX":"455","elapsed":9999}';
+  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null });
+  const denied = () => { throw new Error('Acceso bloqueado'); };
+  assert.deepEqual(loadRoom(denied, false), { paused: false, toyX: null });
+  assert.doesNotThrow(() => saveRoom(denied, true, null));
 });

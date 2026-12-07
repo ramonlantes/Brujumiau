@@ -21,6 +21,9 @@ button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; bo
 button:hover:not(:disabled) { background: #d7e4d3; }
 button:focus-visible, a:focus-visible { outline: 3px solid #547961; outline-offset: 3px; }
 button:disabled { opacity: .55; cursor: default; }
+.placements { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0 0; padding: .5rem .65rem .65rem; border: 1px solid #d5c7b2; border-radius: 12px; }
+.placements legend { padding: 0 .3rem; color: #536657; font-size: .88rem; }
+.placements button { min-width: 5rem; background: #fffaf0; }
 .reply { margin-top: .65rem; min-height: 2lh; color: #536657; font-size: .94rem; }
 @media (max-width: 410px) {
   main { width: calc(100% - 1.25rem); }

@@ -2,7 +2,7 @@
 
 **Mascota jugable.** Abre `mascota.html` desde el servidor local o descarga `Brujumiau-mascota.html` para usarla sin conexión. Puedes saludar a Brujumiau, ofrecerle comida o agua, invitarlo a jugar con un ovillo y pausar la escena. Brujumiau también pasea y descansa por su cuenta. Al descansar puede preferir que solo lo acompañes.
 
-Los cuencos están siempre disponibles. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
+Los cuencos están siempre disponibles. Puedes colocar el ovillo a la izquierda, en el centro o a la derecha. Si el navegador admite almacenamiento local, la habitación recuerda la pausa y la posición del juguete. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
 
 ## Laboratorio de animación v0.5
 
