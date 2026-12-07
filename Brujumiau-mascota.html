@@ -23,9 +23,11 @@ a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 .scene { overflow: hidden; border: 1px solid #d5c7b2; border-radius: 22px; background: #fffaf0; box-shadow: 0 16px 38px #54412615; }
 canvas { display: block; width: 100%; height: auto; }
 .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; }
-.scene-bar p { font-size: .95rem; }
+.state-readout { display: flex; flex-direction: column; gap: .12rem; }
+.state-readout strong { font-size: .95rem; font-weight: 650; color: #355542; }
+.scene-bar p { font-size: .9rem; color: #536657; }
 .scene-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
-.actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem; }
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: .6rem; margin-top: 1rem; }
 button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; border-radius: 12px; font: inherit; color: #284233; background: #e6eddf; cursor: pointer; }
 button:hover:not(:disabled) { background: #d7e4d3; }
 button:focus-visible, a:focus-visible { outline: 3px solid #547961; outline-offset: 3px; }
@@ -59,7 +61,10 @@ button:disabled { opacity: .55; cursor: default; }
     <section class="scene" aria-label="Habitación de Brujumiau">
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
       <div class="scene-bar">
-        <p id="state">Preparando la habitación…</p>
+        <div class="state-readout" aria-label="Estado actual de Brujumiau">
+          <strong id="mood" hidden></strong>
+          <p id="state">Preparando la habitación…</p>
+        </div>
         <div class="scene-controls">
           <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
           <button id="pause" type="button" disabled>Pausar</button>
@@ -72,6 +77,7 @@ button:disabled { opacity: .55; cursor: default; }
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
       <button type="button" data-invite="water" disabled>Ofrecer agua</button>
       <button type="button" data-invite="play" disabled>Jugar con el ovillo</button>
+      <button type="button" data-invite="window" disabled>Mirar la ventana</button>
     </section>
     <fieldset class="placements">
       <legend>Colocar el ovillo</legend>
@@ -823,6 +829,7 @@ const signs = {
   food: 'Brujumiau va hacia la comida.',
   water: 'Brujumiau va hacia el agua.',
   hello: 'Brujumiau se acerca a verte.',
+  window: 'Brujumiau se acerca a la ventana.',
   play: 'Dejas el ovillo en la alfombra. Brujumiau se acerca.'
 };
 
@@ -868,6 +875,9 @@ class Mascota {
         } else if (action === 'play') {
           this.face(this.toy.direction);
           this.enter('playing', playDuration, action);
+        } else if (action === 'window') {
+          this.face(this.cat.x < 350 ? 1 : -1);
+          this.enter('watching', 5);
         } else if (action === 'hello') {
           this.enter('greeting', 3);
         } else {
@@ -881,6 +891,7 @@ class Mascota {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
     if (action === 'play') {
       const preferred = this.cat.x <= 350 ? 1 : -1;
@@ -890,6 +901,8 @@ class Mascota {
       const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
       this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
       this.walk(x - direction * toyReach, action);
+    } else if (action === 'window') {
+      this.walk(this.cat.x < 350 ? 275 : 425, action);
     } else {
       const bowl = bowls[action];
       const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
@@ -919,7 +932,7 @@ class Mascota {
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
-    options.push('walk');
+    options.push('window', 'walk');
     const choices = options.filter(action => action !== this.lastAutonomous);
     const action = choices[Math.floor(this.random() * choices.length)];
     this.lastAutonomous = action;
@@ -941,6 +954,11 @@ class Mascota {
         paw.height += 5 * reach;
         pose.head += 0.07 * reach;
       }
+    }
+    if (kind === 'watching') {
+      const easeIn = Math.min(1, time / 0.65);
+      const easeOut = Math.min(1, (this.state.duration - time) / 0.65);
+      pose.head = -0.13 * easeIn * easeOut;
     }
     if (kind === 'greeting') {
       pose.head = Math.sin(time * Math.PI) * 0.04;
@@ -993,6 +1011,7 @@ const {drawRig, makeWalkingRig, SCALE, FLOOR, GROUND} = modules["rig"];
 const canvas = document.getElementById('room');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('state');
+const mood = document.getElementById('mood');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
 const observe = document.getElementById('observe');
@@ -1004,12 +1023,14 @@ const storage = () => window.localStorage;
 const initial = loadRoom(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
 const pet = new Mascota({ toyX: initial.toyX });
 const stateText = {
-  idle: 'Brujumiau mira a su alrededor.',
-  walking: 'Brujumiau pasea por la habitación.',
-  greeting: 'Brujumiau te ha visto.',
-  playing: 'Brujumiau juega con el ovillo.',
-  resting: 'Brujumiau duerme.',
-  meal: 'Brujumiau se ha acercado a un cuenco.'
+  idle: ['Tranquilo', 'Brujumiau mira a su alrededor.'],
+  walking: ['Curioso', 'Brujumiau pasea por la habitación.'],
+  greeting: ['Atento', 'Brujumiau te ha visto.'],
+  watching: ['Curioso', 'Brujumiau mira por la ventana.'],
+  playing: ['Entretenido', 'Brujumiau juega con el ovillo.'],
+  resting: ['Descansando', 'Brujumiau duerme.'],
+  food: ['Comiendo', 'Brujumiau está en el cuenco de comida.'],
+  water: ['Bebiendo', 'Brujumiau está en el cuenco de agua.']
 };
 
 function oval(context, x, y, rx, ry, fill) {
@@ -1248,7 +1269,10 @@ async function start() {
       if (lastKind !== pet.state.kind) {
         if (lastKind === 'playing') remember();
         lastKind = pet.state.kind;
-        status.textContent = stateText[lastKind];
+        const [label, description] = stateText[lastKind === 'meal' ? pet.state.action : lastKind];
+        mood.textContent = label;
+        mood.hidden = false;
+        status.textContent = description;
       }
       needsDraw = false;
     }

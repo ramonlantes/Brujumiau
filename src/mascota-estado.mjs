@@ -21,6 +21,7 @@ const signs = {
   food: 'Brujumiau va hacia la comida.',
   water: 'Brujumiau va hacia el agua.',
   hello: 'Brujumiau se acerca a verte.',
+  window: 'Brujumiau se acerca a la ventana.',
   play: 'Dejas el ovillo en la alfombra. Brujumiau se acerca.'
 };
 
@@ -66,6 +67,9 @@ export class Mascota {
         } else if (action === 'play') {
           this.face(this.toy.direction);
           this.enter('playing', playDuration, action);
+        } else if (action === 'window') {
+          this.face(this.cat.x < 350 ? 1 : -1);
+          this.enter('watching', 5);
         } else if (action === 'hello') {
           this.enter('greeting', 3);
         } else {
@@ -79,6 +83,7 @@ export class Mascota {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
     if (action === 'play') {
       const preferred = this.cat.x <= 350 ? 1 : -1;
@@ -88,6 +93,8 @@ export class Mascota {
       const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
       this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
       this.walk(x - direction * toyReach, action);
+    } else if (action === 'window') {
+      this.walk(this.cat.x < 350 ? 275 : 425, action);
     } else {
       const bowl = bowls[action];
       const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
@@ -117,7 +124,7 @@ export class Mascota {
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
-    options.push('walk');
+    options.push('window', 'walk');
     const choices = options.filter(action => action !== this.lastAutonomous);
     const action = choices[Math.floor(this.random() * choices.length)];
     this.lastAutonomous = action;
@@ -139,6 +146,11 @@ export class Mascota {
         paw.height += 5 * reach;
         pose.head += 0.07 * reach;
       }
+    }
+    if (kind === 'watching') {
+      const easeIn = Math.min(1, time / 0.65);
+      const easeOut = Math.min(1, (this.state.duration - time) / 0.65);
+      pose.head = -0.13 * easeIn * easeOut;
     }
     if (kind === 'greeting') {
       pose.head = Math.sin(time * Math.PI) * 0.04;
