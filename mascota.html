@@ -20,9 +20,13 @@
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
       <div class="scene-bar">
         <p id="state">Preparando la habitación…</p>
-        <button id="pause" type="button" disabled>Pausar</button>
+        <div class="scene-controls">
+          <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
+          <button id="pause" type="button" disabled>Pausar</button>
+        </div>
       </div>
     </section>
+    <div id="interactions">
     <section class="actions" aria-label="Invitaciones">
       <button type="button" data-invite="hello" disabled>Saludar</button>
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
@@ -35,6 +39,7 @@
       <button type="button" data-place="center" disabled>Centro</button>
       <button type="button" data-place="right" disabled>Derecha</button>
     </fieldset>
+    </div>
     <p id="reply" class="reply" role="status"></p>
   </main>
   <script type="module" src="src/mascota.mjs"></script>

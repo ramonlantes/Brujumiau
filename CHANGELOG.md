@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Compañía autónoma
+
+- Brujumiau puede beber y jugar con un ovillo colocado por iniciativa propia.
+- El modo Solo observar oculta las invitaciones mientras sigue la actividad de la habitación.
+
 ## Habitación con preferencias locales
 
 - El ovillo puede colocarse a la izquierda, en el centro o a la derecha de la alfombra.

@@ -22,6 +22,7 @@ a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 canvas { display: block; width: 100%; height: auto; }
 .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; }
 .scene-bar p { font-size: .95rem; }
+.scene-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
 .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem; }
 button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; border-radius: 12px; font: inherit; color: #284233; background: #e6eddf; cursor: pointer; }
 button:hover:not(:disabled) { background: #d7e4d3; }
@@ -33,6 +34,8 @@ button:disabled { opacity: .55; cursor: default; }
 .reply { margin-top: .65rem; min-height: 2lh; color: #536657; font-size: .94rem; }
 @media (max-width: 410px) {
   main { width: calc(100% - 1.25rem); }
+  .scene-bar { flex-wrap: wrap; }
+  .scene-controls { justify-content: flex-start; }
   .actions { grid-template-columns: repeat(2, 1fr); gap: .35rem; }
   .actions button { font-size: .84rem; padding-inline: .35rem; }
 }
@@ -52,9 +55,13 @@ button:disabled { opacity: .55; cursor: default; }
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
       <div class="scene-bar">
         <p id="state">Preparando la habitación…</p>
-        <button id="pause" type="button" disabled>Pausar</button>
+        <div class="scene-controls">
+          <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
+          <button id="pause" type="button" disabled>Pausar</button>
+        </div>
       </div>
     </section>
+    <div id="interactions">
     <section class="actions" aria-label="Invitaciones">
       <button type="button" data-invite="hello" disabled>Saludar</button>
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
@@ -67,6 +74,7 @@ button:disabled { opacity: .55; cursor: default; }
       <button type="button" data-place="center" disabled>Centro</button>
       <button type="button" data-place="right" disabled>Derecha</button>
     </fieldset>
+    </div>
     <p id="reply" class="reply" role="status"></p>
   </main>
   <script>
@@ -904,11 +912,15 @@ class Mascota {
       this.idle();
       return;
     }
-    if (this.random() < 0.45) {
-      this.enter('resting', 9 + this.random() * 9);
-    } else {
-      this.walk(this.cat.x < 350 ? 448 : 252);
-    }
+    const options = ['rest', 'water'];
+    if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
+    options.push('walk');
+    const choices = options.filter(action => action !== this.lastAutonomous);
+    const action = choices[Math.floor(this.random() * choices.length)];
+    this.lastAutonomous = action;
+    if (action === 'rest') this.enter('resting', 9 + this.random() * 9);
+    else if (action === 'walk') this.walk(this.cat.x < 350 ? 448 : 252);
+    else this.invite(action);
   }
 
   appearance() {
@@ -950,16 +962,17 @@ function loadRoom(storage, reducedMotion) {
     const saved = JSON.parse(storage()?.getItem(key));
     return {
       paused: typeof saved?.paused === 'boolean' ? saved.paused : reducedMotion,
-      toyX: Number.isFinite(saved?.toyX) ? saved.toyX : null
+      toyX: Number.isFinite(saved?.toyX) ? saved.toyX : null,
+      observing: saved?.observing === true
     };
   } catch {
-    return { paused: reducedMotion, toyX: null };
+    return { paused: reducedMotion, toyX: null, observing: false };
   }
 }
 
-function saveRoom(storage, paused, toyX) {
+function saveRoom(storage, paused, toyX, observing = false) {
   try {
-    storage()?.setItem(key, JSON.stringify({ paused, toyX }));
+    storage()?.setItem(key, JSON.stringify({ paused, toyX, observing }));
   } catch {
     // The room remains usable when private or local-file storage is blocked.
   }
@@ -977,6 +990,8 @@ const ctx = canvas.getContext('2d');
 const status = document.getElementById('state');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
+const observe = document.getElementById('observe');
+const interactions = document.getElementById('interactions');
 const actions = [...document.querySelectorAll('[data-invite]')];
 const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
 const placements = [...document.querySelectorAll('[data-place]')];
@@ -1120,6 +1135,7 @@ async function start() {
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
   let paused = initial.paused;
+  let observing = initial.observing;
   let previous = null;
   let lastKind;
   let needsDraw = true;
@@ -1131,7 +1147,21 @@ async function start() {
     for (const button of actions) button.disabled = paused;
   }
 
-  const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null);
+  function setObserving(value) {
+    observing = value;
+    interactions.hidden = value;
+    observe.textContent = value ? 'Mostrar invitaciones' : 'Solo observar';
+    observe.setAttribute('aria-expanded', String(!value));
+    if (value) reply.textContent = '';
+  }
+
+  const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null, observing);
+  observe.disabled = false;
+  setObserving(observing);
+  observe.addEventListener('click', () => {
+    setObserving(!observing);
+    remember();
+  });
   pause.disabled = false;
   setPause(paused);
   pause.addEventListener('click', () => {

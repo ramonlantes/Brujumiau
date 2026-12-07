@@ -102,12 +102,37 @@ test('La colocación elige el próximo punto de juego y no interrumpe el descans
 test('El guardado solo conserva pausa y ovillo y tolera almacenamiento bloqueado', () => {
   let data;
   const storage = () => ({ getItem: () => data ?? null, setItem: (_, value) => { data = value; } });
-  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null });
-  saveRoom(storage, false, 455);
-  assert.deepEqual(loadRoom(storage, true), { paused: false, toyX: 455 });
+  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null, observing: false });
+  saveRoom(storage, false, 455, true);
+  assert.deepEqual(loadRoom(storage, true), { paused: false, toyX: 455, observing: true });
   data = '{"paused":"yes","toyX":"455","elapsed":9999}';
-  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null });
+  assert.deepEqual(loadRoom(storage, true), { paused: true, toyX: null, observing: false });
   const denied = () => { throw new Error('Acceso bloqueado'); };
-  assert.deepEqual(loadRoom(denied, false), { paused: false, toyX: null });
+  assert.deepEqual(loadRoom(denied, false), { paused: false, toyX: null, observing: false });
   assert.doesNotThrow(() => saveRoom(denied, true, null));
+});
+
+test('Brujumiau bebe por iniciativa propia y cambia de actividad la próxima vez', () => {
+  const pet = new Mascota({ random: () => 0.45 });
+  pet.update(7);
+  assert.equal(pet.state.action, 'water');
+  advance(pet, 2);
+  assert.equal(pet.state.kind, 'meal');
+  advance(pet, 5);
+  assert.equal(pet.state.kind, 'idle');
+  pet.update(16);
+  assert.notEqual(pet.state.action, 'water');
+});
+
+test('El ovillo colocado permite juego autónomo y el centro queda libre sin juguete', () => {
+  const pet = new Mascota({ random: () => 0.56 });
+  pet.placeToy('center');
+  pet.update(7);
+  assert.equal(pet.state.action, 'play');
+  advance(pet, 2);
+  assert.equal(pet.state.kind, 'playing');
+  const emptyRoom = new Mascota({ random: () => 0.56 });
+  emptyRoom.update(7);
+  assert.notEqual(emptyRoom.state.action, 'play');
+  assert.equal(emptyRoom.toy, null);
 });
