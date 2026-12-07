@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Primera mascota jugable
+
+- Habitación, paseo autónomo, descanso e invitaciones a saludar, comer y beber.
+- Pausa, versión sin conexión y acceso al laboratorio desde la versión modular.
+
 ## Silueta continua al caminar
 
 - El perfil original completo se usa de pie y durante la marcha. Una sola malla ajusta los apoyos y evita los recortes entre segmentos.

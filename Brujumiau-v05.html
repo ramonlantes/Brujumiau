@@ -612,6 +612,10 @@ const characterAssets = [
   'part-head-side', 'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front', 'pose-sit-side'
 ];
 
+function makeWalkingRig(image) {
+  return { continuousImage: image, continuousMesh: makeMesh([0, 0, 486, 337]) };
+}
+
 function makeCharacterRig(images) {
   const head = registeredLayer(ctx => ctx.drawImage(images['part-head-side'], 247, 20, 200, 185));
   const seatedBody = registeredLayer(ctx => {
@@ -623,9 +627,7 @@ function makeCharacterRig(images) {
     ctx.drawImage(pose, 0, 0, 242, 304);
   });
   return {
-    head, seatedBody,
-    continuousImage: images['feed-0'],
-    continuousMesh: makeMesh([0, 0, 486, 337])
+    ...makeWalkingRig(images['feed-0']), head, seatedBody
   };
 }
 
@@ -712,7 +714,7 @@ function getTurnCutout(buffer) {
   return turnCutout.getContext('2d');
 }
 
-return {SCALE, AX, GROUND, FLOOR, parts, makeRig, continuousPawTargets, pawDeformation, drawRig, turnFrontOffset, turnProfileOffset, seatContourOffset, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
+return {SCALE, AX, GROUND, FLOOR, parts, makeRig, continuousPawTargets, pawDeformation, drawRig, turnFrontOffset, turnProfileOffset, seatContourOffset, drawMealBridge, characterAssets, makeWalkingRig, makeCharacterRig, drawCharacterTurn};
 })();
 modules["secuencias"] = (() => {
 const {Locomocion} = modules["locomocion"];
