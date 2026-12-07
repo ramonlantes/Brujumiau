@@ -43,7 +43,7 @@ export function pivotPose(base, progress) {
 }
 
 function createTrack(x) {
-  const cat = new Locomocion({ x, stride: 74, lift: 12, offsets });
+  const cat = new Locomocion({ x, stride: 54, lift: 9, offsets });
   const samples = [];
   const append = (seconds, frame) => {
     const count = Math.round(seconds * HZ);
@@ -60,6 +60,22 @@ function createTrack(x) {
       const phase = count++ < 35 ? 'Inicia la marcha' : 'Camina';
       samples.push({ rig: cat.update(1 / HZ), phase, prop });
     }
+  }
+
+  function plantNeutral() {
+    const base = cat.pose();
+    append(0.52, u => ({
+      rig: { ...base, feet: base.feet.map((foot, index) => {
+        const step = ease((u - index * 0.17) / 0.37);
+        const destination = base.x + offsets[foot.id] * base.facing;
+        return {
+          ...foot, x: blend(foot.x, destination, step),
+          height: step === 1 ? 0 : 4.5 * Math.sin(Math.PI * step) ** 2
+        };
+      }) },
+      phase: 'Se detiene'
+    }));
+    for (const foot of cat.feet) foot.x = cat.x + foot.offset * cat.facing;
   }
 
   function turn() {
@@ -109,7 +125,7 @@ function createTrack(x) {
     const planted = parts.map((part, index) => ({
       id: part.id,
       x: x + (part.ankle[0] - AX) * SCALE,
-      height: index === 1 ? 3 : 0
+      height: (320 - part.floor) * SCALE
     }));
     append(0.8, (u) => {
       const pose = cat.pose();
@@ -123,7 +139,7 @@ function createTrack(x) {
       });
       const bridge = ease((u - 0.68) / 0.32);
       return {
-        rig: { ...pose, mealApproach: ease((u - 0.42) / 0.55), mealBridge: bridge },
+        rig: { ...pose, mealBridge: bridge },
         phase: 'Se detiene y se coloca', prop
       };
     });
@@ -151,7 +167,7 @@ function createTrack(x) {
       });
       const bridge = 1 - ease(u / 0.34);
       return {
-        rig: { ...pose, mealApproach: 1 - ease(u / 0.54), mealBridge: bridge },
+        rig: { ...pose, mealBridge: bridge },
         phase: 'Se incorpora', prop
       };
     });
@@ -168,7 +184,7 @@ function createTrack(x) {
     }));
   }
 
-  return { samples, still, walk, rise, feed, sit, append, turn };
+  return { samples, still, walk, rise, feed, sit, turn, plantNeutral };
 }
 
 export function makeTracks() {
@@ -204,7 +220,8 @@ export function makeTracks() {
       if (clip === 'rise') track.rise();
       else track.still(0.55, 'De pie');
       track.walk(520, undefined, (clip === 'halt' || clip === 'halt-sit') ? 215 : undefined);
-      track.still(0.55, 'Se detiene');
+      track.plantNeutral();
+      track.still(0.55, 'De pie');
       if (clip === 'halt-sit') track.sit();
     }
     tracks[clip] = track.samples;

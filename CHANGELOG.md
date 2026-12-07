@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Silueta continua al caminar
+
+- El perfil original completo se usa de pie y durante la marcha. Una sola malla ajusta los apoyos y evita los recortes entre segmentos.
+- Al frenar, Brujumiau recupera la postura de pie mediante pequeños pasos de ajuste.
+
 ## Ajuste de la vista frontal en el giro
 
 - La cabeza acompaña el paso entre tres cuartos y frente mientras la corrección se desvanece antes de llegar al suelo.

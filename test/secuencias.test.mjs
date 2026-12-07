@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mealContourOffset, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
+import { continuousPawTargets, seatContourOffset, turnProfileOffset, turnFrontOffset } from '../src/rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from '../src/secuencias.mjs';
 
 const tracks = makeTracks();
@@ -109,16 +109,18 @@ test('La transición al cuenco mantiene fijos el cuenco y los apoyos durante el 
   }
 });
 
-test('La corrección del contorno actúa sobre oreja y cola y se anula en los apoyos', () => {
-  const ear = mealContourOffset(22, 135, false);
-  assert.ok(ear[0] < -7 && ear[1] > 8);
-  const inverseEar = mealContourOffset(7, 152, true);
-  assert.ok(inverseEar[0] > 7 && inverseEar[1] < -8);
-  assert.ok(mealContourOffset(-100, 177, false)[0] > 7);
-  for (const x of [-145, -65, 0, 76, 125]) {
-    for (const fromStanding of [false, true]) {
-      assert.ok(mealContourOffset(x, 333, fromStanding).every(value => value === 0));
-    }
+test('La silueta continua mantiene el orden de las patas y el apoyo en reposo', () => {
+  const neutral = continuousPawTargets(tracks.right[0].rig);
+  assert.deepEqual(neutral.map(foot => foot.to), neutral.map(foot => foot.from));
+  assert.deepEqual(neutral.map(foot => foot.dy), [0, 0, 0, 10]);
+  const final = continuousPawTargets(tracks.right.at(-1).rig);
+  for (const [index, paw] of final.entries()) {
+    assert.ok(Math.abs(paw.to - neutral[index].to) < 1e-8);
+    assert.equal(paw.dy, neutral[index].dy);
+  }
+  for (const frame of tracks.right) {
+    const paws = continuousPawTargets(frame.rig);
+    assert.ok(paws.every((paw, index) => !index || paw.to - paws[index - 1].to >= 15));
   }
 });
 

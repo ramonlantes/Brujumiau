@@ -6,22 +6,22 @@ export const GROUND = 319;
 export const FLOOR = 333;
 export const parts = [
   {
-    id: 'trasera-cercana', home: 112, root: [125, 195], knee: [85, 250], ankle: [57, 295],
+    id: 'trasera-cercana', home: 57, root: [125, 195], knee: [85, 250], ankle: [57, 295],
     floor: 320, near: true, bounds: [29, 171, 170, 326],
     mask: 'M 81 206 Q 96 171 130 170 Q 172 173 166 221 Q 161 254 110 267 Q 78 271 76 287 Q 90 300 88 324 H 29 V 280 L 54 237 Z'
   },
   {
-    id: 'delantera-cercana', home: 321, root: [292, 202], knee: [318, 254], ankle: [358, 289],
+    id: 'delantera-cercana', home: 358, root: [292, 202], knee: [318, 254], ankle: [358, 289],
     floor: 310, near: true, bounds: [252, 165, 401, 326],
     mask: 'M 259 179 Q 290 160 308 182 L 341 218 Q 350 249 374 268 L 402 282 V 324 L 352 319 Q 322 288 291 274 Q 259 260 258 238 Z'
   },
   {
-    id: 'trasera-lejana', home: 161, root: [145, 211], knee: [153, 276], ankle: [178, 300],
+    id: 'trasera-lejana', home: 178, root: [145, 211], knee: [153, 276], ankle: [178, 300],
     floor: 320, near: false, bounds: [118, 239, 211, 326],
     mask: 'M 140 245 L 200 245 L 181 264 Q 163 275 186 288 L 207 297 L 211 325 H 149 Q 119 306 119 277 Z'
   },
   {
-    id: 'delantera-lejana', home: 274, root: [277, 206], knee: [255, 263], ankle: [252, 300],
+    id: 'delantera-lejana', home: 252, root: [277, 206], knee: [255, 263], ankle: [252, 300],
     floor: 320, near: false, bounds: [219, 244, 284, 326],
     mask: 'M 240 247 L 277 248 L 280 266 L 270 290 L 286 309 L 284 325 H 222 L 219 292 Z'
   }
@@ -173,11 +173,71 @@ function limb(ctx, leg, foot, pose) {
   }
 }
 
-function drawArticulatedRig(ctx, rig, pose) {
+const feetInImageOrder = [0, 2, 3, 1];
+
+export function continuousPawTargets(pose) {
+  const feet = feetInImageOrder.map(index => {
+    const part = parts[index];
+    const foot = pose.feet[index];
+    return {
+      from: part.home,
+      to: AX + (foot.x - pose.x) * pose.facing / SCALE,
+      // The reference drawing has one raised paw. Plant it in still poses.
+      dy: 320 - part.floor - foot.height / SCALE
+    };
+  });
+  // A single painted profile cannot show one foot passing through another.
+  // Keep the strips ordered even if the step solver asks for an overlap.
+  for (let i = 1; i < feet.length; i++) {
+    feet[i].to = Math.max(feet[i].to, feet[i - 1].to + 15);
+  }
+  return feet;
+}
+
+function pawDeformation(x, feet) {
+  const next = feet.findIndex(foot => x <= foot.from);
+  if (next === 0 || next === -1) {
+    const edge = feet[next === 0 ? 0 : feet.length - 1];
+    return [edge.to - edge.from, edge.dy];
+  }
+  const a = feet[next - 1];
+  const b = feet[next];
+  return blendPoints([a.to - a.from, a.dy], [b.to - b.from, b.dy],
+    (x - a.from) / (b.from - a.from));
+}
+
+function drawContinuousRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
-  const hipFold = rig.layered ? 1.22 : 1;
-  const hipCompression = rig.seatedBody ? 0.52 : 0.19 * hipFold;
-  const approach = rig.layered ? pose.mealApproach || 0 : 0;
+  const mesh = rig.continuousMesh;
+  const feet = continuousPawTargets(pose);
+  const target = mesh.points.map(([x, y]) => {
+    const [dx, dy] = pawDeformation(x, feet);
+    const lower = weight(y, 263, 43);
+    const rump = (1 - weight(x, 184, 110)) * (1 - lower);
+    const torso = weight(y, 154, 43) * (1 - lower);
+    const lift = (pose.hip.y * rump + pose.shoulder.y * (1 - rump)) * torso;
+    const tail = (1 - weight(x, 96, 42)) * (1 - lower);
+    const head = weight(x, 315, 62) * (1 - weight(y, 187, 56));
+    return [
+      x + dx * lower + 94 * sit * rump - pose.tail * 28 * tail,
+      y + dy * lower + lift + 61 * sit * rump + (x - 315) * pose.head * head
+    ];
+  });
+  ctx.save();
+  ctx.translate(pose.x, FLOOR);
+  ctx.scale(pose.facing * SCALE, SCALE);
+  ctx.translate(-AX, -GROUND);
+  for (const triangle of mesh.triangles) {
+    meshTriangle(ctx, rig.continuousImage, triangle.map(index => mesh.points[index]),
+      triangle.map(index => target[index]));
+  }
+  ctx.restore();
+}
+
+function drawArticulatedRig(ctx, rig, pose) {
+  if (rig.continuousImage) return drawContinuousRig(ctx, rig, pose);
+  const sit = pose.sit || 0;
+  const hipCompression = 0.19;
   ctx.save();
   ctx.translate(pose.x, FLOOR);
   ctx.scale(pose.facing * SCALE, SCALE);
@@ -185,25 +245,23 @@ function drawArticulatedRig(ctx, rig, pose) {
   ctx.beginPath();
   ctx.rect(-240, -100, 960, GROUND + 101);
   ctx.clip();
-  const tailX = rig.seatedBody ? 150 : 43;
-  const tailY = rig.seatedBody ? 105 : 48;
-  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit - 7 * approach,
-    y: 178 + pose.hip.y + tailY * sit - 25 * approach }, pose.tail - 0.43 * sit);
+  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + 43 * sit,
+    y: 178 + pose.hip.y + 48 * sit }, pose.tail - 0.43 * sit);
   for (const [index, leg] of rig.legs.entries()) {
-    if (!leg.near || (rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
+    if (!leg.near) limb(ctx, leg, pose.feet[index], pose);
   }
   ctx.save();
   // Shoulder and hip both drive the torso tilt. It stays behind the limbs.
-  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit - 12 * approach);
-  ctx.transform(1 - hipCompression * sit, (pose.shoulder.y - pose.hip.y - 44 * hipFold * sit) / 170, 0, 1, 0, 0);
+  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit);
+  ctx.transform(1 - hipCompression * sit, (pose.shoulder.y - pose.hip.y - 44 * sit) / 170, 0, 1, 0, 0);
   ctx.drawImage(rig.torso, -294, -193);
   ctx.restore();
   for (const [index, leg] of rig.legs.entries()) {
-    if (leg.near && !(rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
+    if (leg.near) limb(ctx, leg, pose.feet[index], pose);
   }
   rotated(ctx, rig.head, [309, 182], {
-    x: 309 + pose.shoulder.x - 12 * approach, y: 182 + pose.shoulder.y + 10 * sit - 12 * approach
-  }, pose.head + 0.06 * sit + 0.07 * approach);
+    x: 309 + pose.shoulder.x, y: 182 + pose.shoulder.y + 10 * sit
+  }, pose.head + 0.06 * sit);
   ctx.restore();
 }
 
@@ -230,19 +288,6 @@ export function drawRig(ctx, rig, pose) {
     drawRegisteredContour(layer, pose, seatOffsets[1], 1 - opacity,
       cutout => drawSeatedBody(cutout, rig, pose)));
 }
-
-// Landmarks are in stage pixels relative to the cat: rig contour, feed-0
-// contour, and influence radius. They follow the silhouette above the paws.
-const mealLandmarks = [
-  [[-122, 160], [-112, 157], 31], [[-100, 177], [-83, 177], 25],
-  [[-146, 192], [-148, 193], 28], [[-113, 197], [-108, 204], 24],
-  [[-80, 226], [-94, 238], 29], [[-56, 233], [-54, 222], 43],
-  [[-106, 259], [-119, 269], 39], [[22, 135], [7, 152], 30],
-  [[80, 133], [74, 135], 25], [[91, 197], [89, 198], 24],
-  [[125, 207], [124, 198], 28], [[74, 251], [85, 249], 29],
-  [[11, 235], [18, 232], 33], [[22, 253], [37, 253], 33],
-  [[47, 286], [54, 289], 28]
-];
 
 const seatLandmarks = [
   [[-49, 243], [-17, 249], 33], [[-68, 267], [-40, 273], 28],
@@ -278,10 +323,6 @@ export function seatContourOffset(x, y, fromSeated) {
   return offset.map(value => value * belowHead);
 }
 
-export function mealContourOffset(x, y, fromStanding) {
-  return contourOffset(mealLandmarks, x, y, fromStanding);
-}
-
 function contourOffset(landmarks, x, y, fromDrawing) {
   let total = 0.15;
   let dx = 0;
@@ -300,8 +341,6 @@ function contourOffset(landmarks, x, y, fromDrawing) {
 
 let contourCutout;
 const contourMesh = makeMesh([-161, 112, 144, 349]);
-const mealOffsets = [false, true].map(reverse =>
-  contourMesh.points.map(([x, y]) => mealContourOffset(x, y, reverse)));
 const seatOffsets = [false, true].map(reverse =>
   contourMesh.points.map(([x, y]) => seatContourOffset(x, y, reverse)));
 const turnProfileOffsets = [false, true].map(reverse =>
@@ -340,16 +379,13 @@ function drawRegisteredContour(layer, pose, offsets, amount, paint) {
 }
 
 export function drawMealBridge(ctx, rig, pose, standing) {
-  const phase = pose.mealBridge;
-  composeRig(ctx, phase, layer => drawRegisteredContour(layer, pose, mealOffsets[0], phase,
-    cutout => drawArticulatedRig(cutout, rig, pose)), layer =>
-    drawRegisteredContour(layer, pose, mealOffsets[1], 1 - phase, cutout => {
-      cutout.save();
-      cutout.translate(pose.x, FLOOR);
-      cutout.scale(pose.facing * SCALE, SCALE);
-      cutout.drawImage(standing, -standing.width / 2, -GROUND);
-      cutout.restore();
-    }));
+  composeRig(ctx, pose.mealBridge, layer => drawArticulatedRig(layer, rig, pose), layer => {
+    layer.save();
+    layer.translate(pose.x, FLOOR);
+    layer.scale(pose.facing * SCALE, SCALE);
+    layer.drawImage(standing, -standing.width / 2, -GROUND);
+    layer.restore();
+  });
 }
 
 function composeRig(ctx, opacity, drawBefore, drawAfter) {
@@ -378,38 +414,6 @@ function composeRig(ctx, opacity, drawBefore, drawAfter) {
   ctx.drawImage(combined.canvas, 0, 0);
 }
 
-// Register both cutout segments in the same bind pose as the v0.4 solver.
-// The lower piece is mirrored so the toes point towards the head.
-function registerSegment(ctx, image, sourceStart, sourceEnd, start, end, width, mirror = false) {
-  const x = fraction => image.width * (mirror ? 1 - fraction : fraction);
-  const a = [x(sourceStart[0]), image.height * sourceStart[1]];
-  const b = [x(sourceEnd[0]), image.height * sourceEnd[1]];
-  // Preserve horizontal paw contours when the reference segments lean.
-  const scaleX = (mirror ? -1 : 1) * width / image.width;
-  const scaleY = (end[1] - start[1]) / (b[1] - a[1]);
-  const lean = (end[0] - start[0] - scaleX * (b[0] - a[0])) / (b[1] - a[1]);
-  ctx.save();
-  if (mirror) {
-    ctx.beginPath();
-    ctx.rect(0, 0, 486, end[1] + 0.55);
-    ctx.clip();
-  }
-  ctx.transform(scaleX, 0, lean, scaleY,
-    start[0] - scaleX * a[0] - lean * a[1], start[1] - scaleY * a[1]);
-  ctx.drawImage(image, 0, 0);
-  ctx.restore();
-  if (!mirror) return;
-  // Below the ankle, the sole keeps the original horizontal section.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, end[1], 486, 337 - end[1]);
-  ctx.clip();
-  ctx.transform(scaleX, 0, 0, Math.abs(scaleX), end[0] - scaleX * b[0],
-    end[1] - Math.abs(scaleX) * b[1]);
-  ctx.drawImage(image, 0, 0);
-  ctx.restore();
-}
-
 function registeredLayer(paint) {
   const layer = document.createElement('canvas');
   layer.width = 486;
@@ -419,46 +423,11 @@ function registeredLayer(paint) {
 }
 
 export const characterAssets = [
-  'part-head-side', 'part-torso', 'part-tail-curve',
-  ...['front', 'hind'].flatMap(kind =>
-    ['upper', 'lower'].flatMap(segment =>
-      ['near', 'far'].map(side => `part-${kind}-${segment}-${side}`))),
-  'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front', 'pose-sit-side'
+  'part-head-side', 'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front', 'pose-sit-side'
 ];
 
 export function makeCharacterRig(images) {
   const head = registeredLayer(ctx => ctx.drawImage(images['part-head-side'], 247, 20, 200, 185));
-  const torso = registeredLayer(ctx => ctx.drawImage(images['part-torso'], 78, 159, 258, 105));
-  const tail = registeredLayer(ctx => {
-    ctx.translate(132, 199);
-    ctx.scale(-1, 1);
-    ctx.drawImage(images['part-tail-curve'], -8, -119, 115, 135);
-  });
-  const legs = parts.map(leg => {
-    const kind = leg.id.startsWith('delantera') ? 'front' : 'hind';
-    const side = leg.near ? 'near' : 'far';
-    const upper = images[`part-${kind}-upper-${side}`];
-    const lower = images[`part-${kind}-lower-${side}`];
-    const image = registeredLayer(ctx => {
-      if (!leg.near) ctx.filter = 'brightness(0.82) saturate(0.89)';
-      registerSegment(ctx, lower, [0.64, 0.12], [0.63, 0.66], leg.knee, leg.ankle,
-        kind === 'front' ? 45 : 49, true);
-      registerSegment(ctx, upper, [0.56, 0.16], [0.45, 0.84], leg.root, leg.knee,
-        kind === 'front' ? 53 : 69);
-    });
-    const data = image.getContext('2d').getImageData(0, 0, image.width, image.height).data;
-    const bounds = [image.width, image.height, 0, 0];
-    for (let y = 0; y < image.height; y++) {
-      for (let x = 0; x < image.width; x++) {
-        if (data[(y * image.width + x) * 4 + 3] < 2) continue;
-        bounds[0] = Math.min(bounds[0], x);
-        bounds[1] = Math.min(bounds[1], y);
-        bounds[2] = Math.max(bounds[2], x + 1);
-        bounds[3] = Math.max(bounds[3], y + 1);
-      }
-    }
-    return { ...leg, image, mesh: makeMesh(bounds), floor: bounds[3] };
-  });
   const seatedBody = registeredLayer(ctx => {
     const pose = images['pose-sit-side'];
     // Keep the side illustration's seated body and tail, below the jaw.
@@ -467,7 +436,11 @@ export function makeCharacterRig(images) {
     ctx.clip(new Path2D('M 0 151 H 96 Q 126 163 158 160 Q 182 158 202 143 L 242 153 V 304 H 0 Z'));
     ctx.drawImage(pose, 0, 0, 242, 304);
   });
-  return { head, torso, tail, legs, seatedBody, layered: true };
+  return {
+    head, seatedBody,
+    continuousImage: images['feed-0'],
+    continuousMesh: makeMesh([0, 0, 486, 337])
+  };
 }
 
 // Registrations use chest/hip balance and ground contact rather than crop centers.
