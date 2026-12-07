@@ -106,17 +106,26 @@ function createTrack(x) {
     rise(prop, fromSeat);
     walk(x, prop);
     const start = cat.pose().feet;
+    const planted = parts.map((part, index) => ({
+      id: part.id,
+      x: x + (part.ankle[0] - AX) * SCALE,
+      height: index === 1 ? 3 : 0
+    }));
     append(0.8, (u) => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.18) / 0.42);
+        const step = ease((u - index * 0.12) / 0.31);
         return {
           id: part.id,
-          x: blend(start[index].x, x + (part.ankle[0] - AX) * SCALE, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * step : 0)
+          x: blend(start[index].x, planted[index].x, step),
+          height: (step === 1 ? 0 : Math.sin(step * Math.PI) * 5) + planted[index].height * step
         };
       });
-      return { rig: pose, phase: 'Se detiene y se coloca', prop };
+      const bridge = ease((u - 0.68) / 0.32);
+      return {
+        rig: { ...pose, mealApproach: ease((u - 0.42) / 0.55), mealBridge: bridge },
+        phase: 'Se detiene y se coloca', prop
+      };
     });
     function mealFrame(name, phase, t = null) {
       const water = type === 'water';
@@ -133,14 +142,18 @@ function createTrack(x) {
     append(0.72, u => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.16) / 0.44);
+        const step = ease((u - index * 0.11 - 0.34) / 0.28);
         return {
           id: part.id,
-          x: blend(x + (part.ankle[0] - AX) * SCALE, pose.feet[index].x, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * (1 - step) : 0)
+          x: blend(planted[index].x, pose.feet[index].x, step),
+          height: Math.sin(step * Math.PI) * 5 + planted[index].height * (1 - step)
         };
       });
-      return { rig: pose, phase: 'Se incorpora', prop };
+      const bridge = 1 - ease(u / 0.34);
+      return {
+        rig: { ...pose, mealApproach: 1 - ease(u / 0.54), mealBridge: bridge },
+        phase: 'Se incorpora', prop
+      };
     });
   }
 

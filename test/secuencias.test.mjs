@@ -87,3 +87,23 @@ test('Al sentarse cada apoyo se recoloca en el aire y queda fijo durante el desc
   assert.ok(rest.every(frame => frame.rig.feet.every((foot, j) =>
     foot.height === 0 && foot.x === rest[0].rig.feet[j].x)));
 });
+
+test('La transición al cuenco mantiene fijos el cuenco y los apoyos durante el enlace', () => {
+  for (const clip of ['eat', 'drink']) {
+    const track = tracks[clip];
+    const incoming = track.filter(frame => frame.phase === 'Se detiene y se coloca' &&
+      frame.rig.mealBridge > 0);
+    const outgoing = track.filter(frame => frame.phase === 'Se incorpora' &&
+      frame.rig.mealBridge > 0);
+    assert.ok(incoming.length > 10 && outgoing.length > 10);
+    assert.ok(incoming[0].rig.mealBridge < incoming.at(-1).rig.mealBridge);
+    assert.ok(outgoing[0].rig.mealBridge > outgoing.at(-1).rig.mealBridge);
+    for (const frame of [...incoming, ...outgoing]) {
+      assert.deepEqual(frame.rig.feet, outgoing[0].rig.feet);
+      assert.deepEqual(frame.prop, track[0].prop);
+    }
+    const meal = track.filter(frame => frame.phase === 'Come' || frame.phase === 'Bebe');
+    assert.ok(meal.every(frame => frame.sprite === 'feed-5'));
+    assert.equal(meal.some(frame => frame.lap > 0), clip === 'drink');
+  }
+});

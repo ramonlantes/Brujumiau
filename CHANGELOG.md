@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Revisión de la transición al cuenco de v0.5
+
+- Ajuste de cabeza, cuello y postura antes de pasar al primer fotograma de alimentación. Apoyos fijos durante el enlace y GIF comparativos de comida y bebida.
+
 ## Revisión del sentado de v0.5
 
 - Recolocación escalonada de los apoyos y pose lateral de reposo basada en la lámina. GIF comparativo del frenado y el sentado.

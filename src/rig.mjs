@@ -177,6 +177,7 @@ function drawArticulatedRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
   const hipFold = rig.layered ? 1.22 : 1;
   const hipCompression = rig.seatedBody ? 0.35 : 0.19 * hipFold;
+  const approach = rig.layered ? pose.mealApproach || 0 : 0;
   ctx.save();
   ctx.translate(pose.x, FLOOR);
   ctx.scale(pose.facing * SCALE, SCALE);
@@ -186,14 +187,14 @@ function drawArticulatedRig(ctx, rig, pose) {
   ctx.clip();
   const tailX = rig.seatedBody ? 90 : 43;
   const tailY = rig.seatedBody ? 69 : 48;
-  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit,
-    y: 178 + pose.hip.y + tailY * sit }, pose.tail - 0.43 * sit);
+  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit - 7 * approach,
+    y: 178 + pose.hip.y + tailY * sit - 25 * approach }, pose.tail - 0.43 * sit);
   for (const [index, leg] of rig.legs.entries()) {
     if (!leg.near || (rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   ctx.save();
   // Shoulder and hip both drive the torso tilt. It stays behind the limbs.
-  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit);
+  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit - 12 * approach);
   ctx.transform(1 - hipCompression * sit, (pose.shoulder.y - pose.hip.y - 44 * hipFold * sit) / 170, 0, 1, 0, 0);
   ctx.drawImage(rig.torso, -294, -193);
   ctx.restore();
@@ -201,8 +202,8 @@ function drawArticulatedRig(ctx, rig, pose) {
     if (leg.near && !(rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   rotated(ctx, rig.head, [309, 182], {
-    x: 309 + pose.shoulder.x, y: 182 + pose.shoulder.y + 10 * sit
-  }, pose.head + 0.06 * sit);
+    x: 309 + pose.shoulder.x - 12 * approach, y: 182 + pose.shoulder.y + 10 * sit - 12 * approach
+  }, pose.head + 0.06 * sit + 0.07 * approach);
   ctx.restore();
 }
 
@@ -216,33 +217,48 @@ function drawSeatedBody(ctx, rig, pose) {
   ctx.restore();
 }
 
-let seatLayers;
+let compositionLayers;
 
 export function drawRig(ctx, rig, pose) {
   const seat = rig.seatedBody ? Math.max(0, Math.min(1, ((pose.sit || 0) - 0.60) / 0.40)) : 0;
   if (!seat) return drawArticulatedRig(ctx, rig, pose);
   if (seat === 1) return drawSeatedBody(ctx, rig, pose);
 
-  if (!seatLayers) {
-    seatLayers = Array.from({ length: 2 }, () => {
+  const opacity = seat * seat * (3 - 2 * seat);
+  composeRig(ctx, opacity, layer => drawArticulatedRig(layer, rig, pose),
+    layer => drawSeatedBody(layer, rig, pose));
+}
+
+export function drawMealBridge(ctx, rig, pose, standing) {
+  composeRig(ctx, pose.mealBridge, layer => drawRig(layer, rig, pose), layer => {
+    layer.save();
+    layer.translate(pose.x, FLOOR);
+    layer.scale(pose.facing * SCALE, SCALE);
+    layer.drawImage(standing, -standing.width / 2, -GROUND);
+    layer.restore();
+  });
+}
+
+function composeRig(ctx, opacity, drawBefore, drawAfter) {
+  if (!compositionLayers) {
+    compositionLayers = Array.from({ length: 2 }, () => {
       const canvas = document.createElement('canvas');
       canvas.width = ctx.canvas.width;
       canvas.height = ctx.canvas.height;
       return canvas.getContext('2d');
     });
   }
-  const [cutout, combined] = seatLayers;
+  const [cutout, combined] = compositionLayers;
   const { width, height } = cutout.canvas;
-  const opacity = seat * seat * (3 - 2 * seat);
   combined.clearRect(0, 0, width, height);
   combined.save();
   combined.globalCompositeOperation = 'lighter';
   cutout.clearRect(0, 0, width, height);
-  drawArticulatedRig(cutout, rig, pose);
+  drawBefore(cutout);
   combined.globalAlpha = 1 - opacity;
   combined.drawImage(cutout.canvas, 0, 0);
   cutout.clearRect(0, 0, width, height);
-  drawSeatedBody(cutout, rig, pose);
+  drawAfter(cutout);
   combined.globalAlpha = opacity;
   combined.drawImage(cutout.canvas, 0, 0);
   combined.restore();

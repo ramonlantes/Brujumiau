@@ -356,6 +356,7 @@ function drawArticulatedRig(ctx, rig, pose) {
   const sit = pose.sit || 0;
   const hipFold = rig.layered ? 1.22 : 1;
   const hipCompression = rig.seatedBody ? 0.35 : 0.19 * hipFold;
+  const approach = rig.layered ? pose.mealApproach || 0 : 0;
   ctx.save();
   ctx.translate(pose.x, FLOOR);
   ctx.scale(pose.facing * SCALE, SCALE);
@@ -365,14 +366,14 @@ function drawArticulatedRig(ctx, rig, pose) {
   ctx.clip();
   const tailX = rig.seatedBody ? 90 : 43;
   const tailY = rig.seatedBody ? 69 : 48;
-  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit,
-    y: 178 + pose.hip.y + tailY * sit }, pose.tail - 0.43 * sit);
+  rotated(ctx, rig.tail, [110, 178], { x: 110 + pose.hip.x + tailX * sit - 7 * approach,
+    y: 178 + pose.hip.y + tailY * sit - 25 * approach }, pose.tail - 0.43 * sit);
   for (const [index, leg] of rig.legs.entries()) {
     if (!leg.near || (rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   ctx.save();
   // Shoulder and hip both drive the torso tilt. It stays behind the limbs.
-  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit);
+  ctx.translate(294 + pose.shoulder.x + 6 * sit, 193 + pose.shoulder.y + 10 * sit - 12 * approach);
   ctx.transform(1 - hipCompression * sit, (pose.shoulder.y - pose.hip.y - 44 * hipFold * sit) / 170, 0, 1, 0, 0);
   ctx.drawImage(rig.torso, -294, -193);
   ctx.restore();
@@ -380,8 +381,8 @@ function drawArticulatedRig(ctx, rig, pose) {
     if (leg.near && !(rig.layered && index === 0)) limb(ctx, leg, pose.feet[index], pose);
   }
   rotated(ctx, rig.head, [309, 182], {
-    x: 309 + pose.shoulder.x, y: 182 + pose.shoulder.y + 10 * sit
-  }, pose.head + 0.06 * sit);
+    x: 309 + pose.shoulder.x - 12 * approach, y: 182 + pose.shoulder.y + 10 * sit - 12 * approach
+  }, pose.head + 0.06 * sit + 0.07 * approach);
   ctx.restore();
 }
 
@@ -395,33 +396,48 @@ function drawSeatedBody(ctx, rig, pose) {
   ctx.restore();
 }
 
-let seatLayers;
+let compositionLayers;
 
 function drawRig(ctx, rig, pose) {
   const seat = rig.seatedBody ? Math.max(0, Math.min(1, ((pose.sit || 0) - 0.60) / 0.40)) : 0;
   if (!seat) return drawArticulatedRig(ctx, rig, pose);
   if (seat === 1) return drawSeatedBody(ctx, rig, pose);
 
-  if (!seatLayers) {
-    seatLayers = Array.from({ length: 2 }, () => {
+  const opacity = seat * seat * (3 - 2 * seat);
+  composeRig(ctx, opacity, layer => drawArticulatedRig(layer, rig, pose),
+    layer => drawSeatedBody(layer, rig, pose));
+}
+
+function drawMealBridge(ctx, rig, pose, standing) {
+  composeRig(ctx, pose.mealBridge, layer => drawRig(layer, rig, pose), layer => {
+    layer.save();
+    layer.translate(pose.x, FLOOR);
+    layer.scale(pose.facing * SCALE, SCALE);
+    layer.drawImage(standing, -standing.width / 2, -GROUND);
+    layer.restore();
+  });
+}
+
+function composeRig(ctx, opacity, drawBefore, drawAfter) {
+  if (!compositionLayers) {
+    compositionLayers = Array.from({ length: 2 }, () => {
       const canvas = document.createElement('canvas');
       canvas.width = ctx.canvas.width;
       canvas.height = ctx.canvas.height;
       return canvas.getContext('2d');
     });
   }
-  const [cutout, combined] = seatLayers;
+  const [cutout, combined] = compositionLayers;
   const { width, height } = cutout.canvas;
-  const opacity = seat * seat * (3 - 2 * seat);
   combined.clearRect(0, 0, width, height);
   combined.save();
   combined.globalCompositeOperation = 'lighter';
   cutout.clearRect(0, 0, width, height);
-  drawArticulatedRig(cutout, rig, pose);
+  drawBefore(cutout);
   combined.globalAlpha = 1 - opacity;
   combined.drawImage(cutout.canvas, 0, 0);
   cutout.clearRect(0, 0, width, height);
-  drawSeatedBody(cutout, rig, pose);
+  drawAfter(cutout);
   combined.globalAlpha = opacity;
   combined.drawImage(cutout.canvas, 0, 0);
   combined.restore();
@@ -582,7 +598,7 @@ function getTurnCutout(buffer) {
   return turnCutout.getContext('2d');
 }
 
-return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, characterAssets, makeCharacterRig, drawCharacterTurn};
+return {SCALE, AX, GROUND, FLOOR, parts, makeRig, drawRig, drawMealBridge, characterAssets, makeCharacterRig, drawCharacterTurn};
 })();
 modules["secuencias"] = (() => {
 const {Locomocion} = modules["locomocion"];
@@ -693,17 +709,26 @@ function createTrack(x) {
     rise(prop, fromSeat);
     walk(x, prop);
     const start = cat.pose().feet;
+    const planted = parts.map((part, index) => ({
+      id: part.id,
+      x: x + (part.ankle[0] - AX) * SCALE,
+      height: index === 1 ? 3 : 0
+    }));
     append(0.8, (u) => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.18) / 0.42);
+        const step = ease((u - index * 0.12) / 0.31);
         return {
           id: part.id,
-          x: blend(start[index].x, x + (part.ankle[0] - AX) * SCALE, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * step : 0)
+          x: blend(start[index].x, planted[index].x, step),
+          height: (step === 1 ? 0 : Math.sin(step * Math.PI) * 5) + planted[index].height * step
         };
       });
-      return { rig: pose, phase: 'Se detiene y se coloca', prop };
+      const bridge = ease((u - 0.68) / 0.32);
+      return {
+        rig: { ...pose, mealApproach: ease((u - 0.42) / 0.55), mealBridge: bridge },
+        phase: 'Se detiene y se coloca', prop
+      };
     });
     function mealFrame(name, phase, t = null) {
       const water = type === 'water';
@@ -720,14 +745,18 @@ function createTrack(x) {
     append(0.72, u => {
       const pose = cat.pose();
       pose.feet = parts.map((part, index) => {
-        const step = ease((u - index * 0.16) / 0.44);
+        const step = ease((u - index * 0.11 - 0.34) / 0.28);
         return {
           id: part.id,
-          x: blend(x + (part.ankle[0] - AX) * SCALE, pose.feet[index].x, step),
-          height: Math.sin(step * Math.PI) * 5 + (index === 1 ? 3 * (1 - step) : 0)
+          x: blend(planted[index].x, pose.feet[index].x, step),
+          height: Math.sin(step * Math.PI) * 5 + planted[index].height * (1 - step)
         };
       });
-      return { rig: pose, phase: 'Se incorpora', prop };
+      const bridge = 1 - ease(u / 0.34);
+      return {
+        rig: { ...pose, mealApproach: 1 - ease(u / 0.54), mealBridge: bridge },
+        phase: 'Se incorpora', prop
+      };
     });
   }
 
@@ -808,7 +837,7 @@ const trackDuration = track => track.length / HZ;
 return {turnLayers, pivotPose, makeTracks, sampleTrack, trackDuration};
 })();
 modules["lab"] = (() => {
-const {drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn} = modules["rig"];
+const {drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn, drawMealBridge} = modules["rig"];
 const {makeTracks, sampleTrack, trackDuration} = modules["secuencias"];
 
 'use strict';
@@ -881,6 +910,7 @@ function draw(){if(!ready)return;
  if (a.rig) {
    const useNew = $('rig-version').value === 'new';
    if (useNew && a.rig.turn) drawCharacterTurn(ctx, images, newRig, a.rig);
+   else if (useNew && a.rig.mealBridge) drawMealBridge(ctx, newRig, a.rig, images['feed-0']);
    else drawRig(ctx, useNew ? newRig : rig, a.rig);
    if ($('debug').checked) for (const foot of a.rig.feet) {
      ellipse(foot.x, 333 - foot.height, 4, 4, foot.height ? '#b67542' : '#47755c');

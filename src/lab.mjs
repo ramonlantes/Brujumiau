@@ -1,4 +1,4 @@
-import { drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn } from './rig.mjs';
+import { drawRig, makeRig, SCALE, characterAssets, makeCharacterRig, drawCharacterTurn, drawMealBridge } from './rig.mjs';
 import { makeTracks, sampleTrack, trackDuration } from './secuencias.mjs';
 
 'use strict';
@@ -71,6 +71,7 @@ function draw(){if(!ready)return;
  if (a.rig) {
    const useNew = $('rig-version').value === 'new';
    if (useNew && a.rig.turn) drawCharacterTurn(ctx, images, newRig, a.rig);
+   else if (useNew && a.rig.mealBridge) drawMealBridge(ctx, newRig, a.rig, images['feed-0']);
    else drawRig(ctx, useNew ? newRig : rig, a.rig);
    if ($('debug').checked) for (const foot of a.rig.feet) {
      ellipse(foot.x, 333 - foot.height, 4, 4, foot.height ? '#b67542' : '#47755c');
