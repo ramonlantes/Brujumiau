@@ -26,7 +26,11 @@ async function main() {
     await page.reload();
     await page.getByRole('button', { name: 'Reanudar' }).click();
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('brujumiau-habitacion-v1'))),
-      { paused: false, toyX: 455 });
+      { paused: false, toyX: 455, observing: false });
+    await page.getByRole('button', { name: 'Solo observar' }).click();
+    assert.equal(await food.isVisible(), false);
+    await page.reload();
+    await page.getByRole('button', { name: 'Mostrar invitaciones' }).click();
     await food.click();
     await page.waitForFunction(() => document.getElementById('state').textContent.includes('cuenco'));
     if (process.env.BRUJUMIAU_SCREENSHOT) {
@@ -48,8 +52,11 @@ async function main() {
     await standalone.getByRole('button', { name: 'Izquierda' }).click();
     await standalone.getByRole('button', { name: 'Jugar con el ovillo' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /ovillo/);
+    await standalone.getByRole('button', { name: 'Solo observar' }).click();
+    assert.equal(await standalone.getByRole('button', { name: 'Ofrecer agua' }).isVisible(), false);
     await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('juega'));
     await standalone.waitForFunction(() => document.getElementById('state').textContent.includes('mira a su alrededor'));
+    await standalone.getByRole('button', { name: 'Mostrar invitaciones' }).click();
     await standalone.getByRole('button', { name: 'Ofrecer agua' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /agua/);
     assert.deepEqual(requests, []);

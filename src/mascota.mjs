@@ -7,6 +7,8 @@ const ctx = canvas.getContext('2d');
 const status = document.getElementById('state');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
+const observe = document.getElementById('observe');
+const interactions = document.getElementById('interactions');
 const actions = [...document.querySelectorAll('[data-invite]')];
 const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
 const placements = [...document.querySelectorAll('[data-place]')];
@@ -150,6 +152,7 @@ async function start() {
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
   let paused = initial.paused;
+  let observing = initial.observing;
   let previous = null;
   let lastKind;
   let needsDraw = true;
@@ -161,7 +164,21 @@ async function start() {
     for (const button of actions) button.disabled = paused;
   }
 
-  const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null);
+  function setObserving(value) {
+    observing = value;
+    interactions.hidden = value;
+    observe.textContent = value ? 'Mostrar invitaciones' : 'Solo observar';
+    observe.setAttribute('aria-expanded', String(!value));
+    if (value) reply.textContent = '';
+  }
+
+  const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null, observing);
+  observe.disabled = false;
+  setObserving(observing);
+  observe.addEventListener('click', () => {
+    setObserving(!observing);
+    remember();
+  });
   pause.disabled = false;
   setPause(paused);
   pause.addEventListener('click', () => {

@@ -16,6 +16,7 @@ a { color: #3a604d; text-underline-offset: .22em; padding: .5rem 0; }
 canvas { display: block; width: 100%; height: auto; }
 .scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; }
 .scene-bar p { font-size: .95rem; }
+.scene-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
 .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-top: 1rem; }
 button { min-height: 44px; padding: .55rem .65rem; border: 1px solid #bdc9b8; border-radius: 12px; font: inherit; color: #284233; background: #e6eddf; cursor: pointer; }
 button:hover:not(:disabled) { background: #d7e4d3; }
@@ -27,6 +28,8 @@ button:disabled { opacity: .55; cursor: default; }
 .reply { margin-top: .65rem; min-height: 2lh; color: #536657; font-size: .94rem; }
 @media (max-width: 410px) {
   main { width: calc(100% - 1.25rem); }
+  .scene-bar { flex-wrap: wrap; }
+  .scene-controls { justify-content: flex-start; }
   .actions { grid-template-columns: repeat(2, 1fr); gap: .35rem; }
   .actions button { font-size: .84rem; padding-inline: .35rem; }
 }

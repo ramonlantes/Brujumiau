@@ -115,11 +115,15 @@ export class Mascota {
       this.idle();
       return;
     }
-    if (this.random() < 0.45) {
-      this.enter('resting', 9 + this.random() * 9);
-    } else {
-      this.walk(this.cat.x < 350 ? 448 : 252);
-    }
+    const options = ['rest', 'water'];
+    if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
+    options.push('walk');
+    const choices = options.filter(action => action !== this.lastAutonomous);
+    const action = choices[Math.floor(this.random() * choices.length)];
+    this.lastAutonomous = action;
+    if (action === 'rest') this.enter('resting', 9 + this.random() * 9);
+    else if (action === 'walk') this.walk(this.cat.x < 350 ? 448 : 252);
+    else this.invite(action);
   }
 
   appearance() {
