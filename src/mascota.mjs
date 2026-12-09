@@ -12,7 +12,7 @@ const pause = document.getElementById('pause');
 const audioButton = document.getElementById('sound');
 const observe = document.getElementById('observe');
 const interactions = document.getElementById('interactions');
-const actions = [...document.querySelectorAll('[data-invite]')];
+const actions = [...document.querySelectorAll('[data-invite], [data-toss]')];
 const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index),
   'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front'];
 const placements = [...document.querySelectorAll('[data-place]')];
@@ -22,6 +22,7 @@ const pet = new Mascota({ toyX: initial.toyX });
 const stateText = {
   idle: ['Tranquilo', 'Brujumiau mira a su alrededor.'],
   walking: ['Curioso', 'Brujumiau pasea por la habitación.'],
+  'following-throw': ['Atento', 'Brujumiau sigue el ovillo con la mirada.'],
   greeting: ['Atento', 'Brujumiau te ha visto.'],
   watching: ['Curioso', 'Brujumiau mira por la ventana.'],
   playing: ['Entretenido', 'Brujumiau juega con el ovillo.'],
@@ -116,7 +117,7 @@ function drawBowl(x, water, front) {
 function drawToy(toy) {
   oval(ctx, toy.x, 332, 19, 5, '#62402025');
   ctx.save();
-  ctx.translate(toy.x, 316);
+  ctx.translate(toy.x, 316 - (toy.height || 0));
   ctx.rotate(toy.angle);
   oval(ctx, 0, 0, 16, 16, '#a46073');
   ctx.strokeStyle = '#e5abba';
@@ -264,7 +265,7 @@ async function start() {
   }
   for (const button of actions) {
     button.addEventListener('click', () => {
-      reply.textContent = pet.invite(button.dataset.invite);
+      reply.textContent = button.hasAttribute('data-toss') ? pet.tossToy() : pet.invite(button.dataset.invite);
       remember();
     });
   }
@@ -278,7 +279,9 @@ async function start() {
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {
       if (!paused && previous !== null) {
+        const wasFlying = Boolean(pet.flight);
         const cue = pet.update(Math.min(0.05, (now - previous) / 1000));
+        if (wasFlying && !pet.flight) remember();
         if (cue) audio?.play(cue);
       }
       previous = now;
@@ -286,7 +289,8 @@ async function start() {
       drawBowl(bowls.food.x, false, false);
       drawBowl(bowls.water.x, true, false);
       drawCat(images, rig, pet.appearance());
-      if (pet.toy) drawToy(pet.toy);
+      const toy = pet.flight || pet.toy;
+      if (toy) drawToy(toy);
       drawBowl(bowls.food.x, false, true);
       drawBowl(bowls.water.x, true, true);
       if (lastKind !== pet.state.kind) {

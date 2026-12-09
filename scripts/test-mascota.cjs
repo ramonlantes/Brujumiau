@@ -60,7 +60,7 @@ async function main() {
     await standalone.setContent(html);
     await standalone.getByRole('button', { name: 'Reanudar' }).click();
     await standalone.getByRole('button', { name: 'Izquierda' }).click();
-    await standalone.getByRole('button', { name: 'Jugar con el ovillo' }).click();
+    await standalone.getByRole('button', { name: 'Lanzar el ovillo' }).click();
     assert.match(await standalone.getByRole('status').textContent(), /ovillo/);
     await standalone.getByRole('button', { name: 'Solo observar' }).click();
     assert.equal(await standalone.getByRole('button', { name: 'Ofrecer agua' }).isVisible(), false);
@@ -100,8 +100,10 @@ async function main() {
       await room.screenshot({ path: process.env.BRUJUMIAU_GREETING_SCREENSHOT });
     }
     await room.getByText('Tranquilo', { exact: true }).waitFor();
-    await room.getByRole('button', { name: 'Jugar con el ovillo' }).click();
-    assert.match(await room.getByRole('status').textContent(), /ovillo/);
+    await room.getByRole('button', { name: 'Lanzar el ovillo' }).click();
+    assert.match(await room.getByRole('status').textContent(), /irá a buscarlo/);
+    await room.getByText('Brujumiau sigue el ovillo con la mirada.', { exact: true }).waitFor();
+    await room.getByText('Entretenido', { exact: true }).waitFor();
     await room.getByText('Tranquilo', { exact: true }).waitFor();
     await room.getByRole('button', { name: 'Mirar la ventana' }).click();
     await room.getByText('Brujumiau mira por la ventana.', { exact: true }).waitFor();

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Lanzar el ovillo
+
+- El ovillo vuela hasta la alfombra y Brujumiau puede ir a buscarlo. Si está descansando, el juguete cae sin despertarlo.
+
 ## Saludo de frente
 
 - Brujumiau pasa por tres cuartos para mirar hacia la pantalla y vuelve a su perfil al terminar el saludo.

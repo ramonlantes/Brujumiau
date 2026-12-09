@@ -192,3 +192,39 @@ test('El saludo recorre tres cuartos, mira de frente y vuelve al mismo perfil', 
   assert.equal(pet.appearance().pose.facing, initial.facing);
   assert.equal(pet.appearance().pose.x, x);
 });
+
+test('Al lanzar el ovillo, Brujumiau espera a que caiga y va a buscarlo', () => {
+  const pet = new Mascota({ random: () => 0.9 });
+  assert.match(pet.tossToy(), /irá a buscarlo/);
+  const x = pet.cat.x;
+  assert.equal(pet.state.kind, 'following-throw');
+  assert.match(pet.tossToy(), /todavía está en el aire/);
+  assert.equal(pet.placeToy('center'), false);
+  pet.update(0.3);
+  assert.ok(pet.flight.height > 48);
+  assert.equal(pet.cat.x, x);
+  assert.equal(pet.cat.route, null);
+  const landingX = pet.flight.end;
+  pet.update(0.34);
+  assert.equal(pet.flight, null);
+  assert.equal(pet.toy.x, landingX);
+  assert.equal(pet.state.kind, 'walking');
+  advance(pet, 2);
+  assert.equal(pet.state.kind, 'playing');
+  assert.ok(pet.toy.x > landingX);
+});
+
+test('El lanzamiento cae junto a Brujumiau tumbado sin obligarlo a levantarse', () => {
+  const pet = new Mascota({ random: () => 0 });
+  pet.update(7);
+  const x = pet.cat.x;
+  assert.match(pet.tossToy(), /prefiere seguir tumbado/);
+  assert.equal(pet.appearance().sprite, 'sleep');
+  const landingX = pet.flight.end;
+  advance(pet, 1);
+  assert.equal(pet.flight, null);
+  assert.equal(pet.toy.x, landingX);
+  assert.equal(pet.appearance().pose.x, x);
+  assert.equal(pet.state.kind, 'resting');
+  assert.equal(pet.cat.route, null);
+});
