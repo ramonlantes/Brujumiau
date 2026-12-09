@@ -172,3 +172,23 @@ test('Los efectos se emiten una vez y solo cuando ocurre el movimiento', () => {
     assert.deepEqual(cues, expected ? [expected] : []);
   }
 });
+
+test('El saludo recorre tres cuartos, mira de frente y vuelve al mismo perfil', () => {
+  const pet = new Mascota({ random: () => 0.9 });
+  pet.invite('hello');
+  assert.equal(pet.state.kind, 'greeting');
+  const initial = pet.appearance().pose;
+  assert.equal(initial.turn[0].view, null);
+  const x = initial.x;
+  advance(pet, 0.33);
+  assert.ok(pet.appearance().pose.turn.some(layer => layer.view === 'stand-quarter'));
+  advance(pet, 0.27);
+  assert.deepEqual(pet.appearance().pose.turn, [{ view: 'stand-front', facing: initial.facing, opacity: 1 }]);
+  assert.match(pet.invite('water'), /mirando/);
+  advance(pet, 2.15);
+  assert.ok(pet.appearance().pose.turn.some(layer => layer.view === 'stand-quarter'));
+  advance(pet, 0.5);
+  assert.equal(pet.state.kind, 'idle');
+  assert.equal(pet.appearance().pose.facing, initial.facing);
+  assert.equal(pet.appearance().pose.x, x);
+});

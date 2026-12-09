@@ -93,6 +93,13 @@ async function main() {
     const offline = await room.goto(origin + '/mascota.html?desde=pantalla-de-inicio');
     assert.ok(offline.fromServiceWorker());
     assert.match(await room.locator('#state').textContent(), /Preparando|alrededor/);
+    await room.getByRole('button', { name: 'Saludar' }).click();
+    await room.getByText('Atento', { exact: true }).waitFor();
+    if (process.env.BRUJUMIAU_GREETING_SCREENSHOT) {
+      await room.waitForTimeout(700);
+      await room.screenshot({ path: process.env.BRUJUMIAU_GREETING_SCREENSHOT });
+    }
+    await room.getByText('Tranquilo', { exact: true }).waitFor();
     await room.getByRole('button', { name: 'Jugar con el ovillo' }).click();
     assert.match(await room.getByRole('status').textContent(), /ovillo/);
     await room.getByText('Tranquilo', { exact: true }).waitFor();

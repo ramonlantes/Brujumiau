@@ -1,7 +1,7 @@
 import { roomAudio } from './mascota-audio.mjs';
 import { loadRoom, saveRoom } from './mascota-preferencias.mjs';
 import { Mascota, bowls } from './mascota-estado.mjs';
-import { drawRig, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
+import { drawRig, drawCharacterTurn, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
 
 const canvas = document.getElementById('room');
 const ctx = canvas.getContext('2d');
@@ -13,7 +13,8 @@ const audioButton = document.getElementById('sound');
 const observe = document.getElementById('observe');
 const interactions = document.getElementById('interactions');
 const actions = [...document.querySelectorAll('[data-invite]')];
-const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
+const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index),
+  'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front'];
 const placements = [...document.querySelectorAll('[data-place]')];
 const storage = () => window.localStorage;
 const initial = loadRoom(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -131,7 +132,8 @@ function drawToy(toy) {
 function drawCat(images, rig, { pose, sprite, lap }) {
   oval(ctx, pose.x, FLOOR + 1, sprite === 'sleep' ? 100 : 119, 11, '#62402025');
   if (!sprite) {
-    drawRig(ctx, rig, pose);
+    if (pose.turn) drawCharacterTurn(ctx, images, rig, pose);
+    else drawRig(ctx, rig, pose);
     return;
   }
   const image = images[sprite];
@@ -187,7 +189,9 @@ setupInstallation();
 async function start() {
   const images = Object.fromEntries(await Promise.all(names.map(async name => {
     const image = new Image();
-    image.src = (typeof EMBEDDED !== 'undefined' && EMBEDDED[name]) || 'assets/' + name + '.webp';
+    const path = name.startsWith('pose-') ? 'assets/character/extracted/' + name + '.png' :
+      'assets/' + name + '.webp';
+    image.src = (typeof EMBEDDED !== 'undefined' && EMBEDDED[name]) || path;
     await image.decode();
     return [name, image];
   })));

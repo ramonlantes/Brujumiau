@@ -1,3 +1,4 @@
+import { turnLayers } from './secuencias.mjs';
 import { Locomocion } from './locomocion.mjs';
 import { AX, SCALE, parts } from './rig.mjs';
 
@@ -84,6 +85,7 @@ export class Mascota {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'greeting') return 'Brujumiau te está mirando un momento.';
     if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
     if (action === 'play') {
@@ -159,7 +161,10 @@ export class Mascota {
       pose.head = -0.13 * easeIn * easeOut;
     }
     if (kind === 'greeting') {
-      pose.head = Math.sin(time * Math.PI) * 0.04;
+      const turnTime = 0.55;
+      const frontality = Math.max(0, Math.min(1, time / turnTime,
+        (this.state.duration - time) / turnTime));
+      pose.turn = turnLayers(frontality * 0.5, pose.facing);
     }
     if (kind !== 'meal') return { pose };
 

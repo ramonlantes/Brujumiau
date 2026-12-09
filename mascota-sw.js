@@ -1,5 +1,5 @@
 // The asset version is updated by scripts/build.py.
-const CACHE_VERSION = '22074d9e66955f21';
+const CACHE_VERSION = 'fa9e98df0e2bbc52';
 const prefix = 'brujumiau-room:' + self.registration.scope + ':';
 const cacheName = prefix + CACHE_VERSION;
 const files = [
@@ -12,6 +12,10 @@ const files = [
   'src/mascota-preferencias.mjs',
   'src/locomocion.mjs',
   'src/rig.mjs',
+  'src/secuencias.mjs',
+  'assets/character/extracted/pose-stand-side.png',
+  'assets/character/extracted/pose-stand-quarter.png',
+  'assets/character/extracted/pose-stand-front.png',
   'assets/app/brujumiau-192.png',
   'assets/app/brujumiau-512.png',
   'assets/sleep.webp',

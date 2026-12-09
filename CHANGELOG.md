@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Saludo de frente
+
+- Brujumiau pasa por tres cuartos para mirar hacia la pantalla y vuelve a su perfil al terminar el saludo.
+
 ## Sonido opcional
 
 - El ovillo y el agua tienen un efecto breve al activarlo. La habitación empieza en silencio y los efectos funcionan sin red.
