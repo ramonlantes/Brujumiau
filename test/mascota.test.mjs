@@ -125,14 +125,70 @@ test('Brujumiau bebe por iniciativa propia y cambia de actividad la próxima vez
 });
 
 test('El ovillo colocado permite juego autónomo y el centro queda libre sin juguete', () => {
-  const pet = new Mascota({ random: () => 0.56 });
+  const pet = new Mascota({ random: () => 0.45 });
   pet.placeToy('center');
   pet.update(7);
   assert.equal(pet.state.action, 'play');
   advance(pet, 2);
   assert.equal(pet.state.kind, 'playing');
-  const emptyRoom = new Mascota({ random: () => 0.56 });
+  const emptyRoom = new Mascota({ random: () => 0.45 });
   emptyRoom.update(7);
   assert.notEqual(emptyRoom.state.action, 'play');
   assert.equal(emptyRoom.toy, null);
+});
+
+test('Brujumiau puede mirar por la ventana y decide cuándo volver al reposo', () => {
+  const pet = new Mascota({ random: () => 0.9 });
+  assert.match(pet.invite('window'), /ventana/);
+  advance(pet, 2);
+  assert.equal(pet.state.kind, 'watching');
+  assert.equal(pet.cat.pose().x, 425);
+  assert.equal(pet.appearance().pose.facing, -1);
+  assert.ok(pet.appearance().pose.head < 0);
+  assert.match(pet.invite('play'), /seguir mirando/);
+  assert.equal(pet.toy, null);
+  advance(pet, 5);
+  assert.equal(pet.state.kind, 'idle');
+  assert.ok(Math.abs(pet.appearance().pose.head) < 1e-8);
+});
+
+test('Mirar por la ventana también es una actividad autónoma', () => {
+  const pet = new Mascota({ random: () => 0.65 });
+  pet.update(7);
+  assert.equal(pet.state.action, 'window');
+  advance(pet, 2);
+  assert.equal(pet.state.kind, 'watching');
+});
+
+test('Los efectos se emiten una vez y solo cuando ocurre el movimiento', () => {
+  for (const [action, expected] of [['water', 'water'], ['play', 'roll'], ['food', null]]) {
+    const pet = new Mascota({ random: () => 0.9 });
+    pet.invite(action);
+    const cues = [];
+    for (let frame = 0; frame < 900; frame++) {
+      const cue = pet.update(1 / 120);
+      if (cue) cues.push(cue);
+    }
+    assert.deepEqual(cues, expected ? [expected] : []);
+  }
+});
+
+test('El saludo recorre tres cuartos, mira de frente y vuelve al mismo perfil', () => {
+  const pet = new Mascota({ random: () => 0.9 });
+  pet.invite('hello');
+  assert.equal(pet.state.kind, 'greeting');
+  const initial = pet.appearance().pose;
+  assert.equal(initial.turn[0].view, null);
+  const x = initial.x;
+  advance(pet, 0.33);
+  assert.ok(pet.appearance().pose.turn.some(layer => layer.view === 'stand-quarter'));
+  advance(pet, 0.27);
+  assert.deepEqual(pet.appearance().pose.turn, [{ view: 'stand-front', facing: initial.facing, opacity: 1 }]);
+  assert.match(pet.invite('water'), /mirando/);
+  advance(pet, 2.15);
+  assert.ok(pet.appearance().pose.turn.some(layer => layer.view === 'stand-quarter'));
+  advance(pet, 0.5);
+  assert.equal(pet.state.kind, 'idle');
+  assert.equal(pet.appearance().pose.facing, initial.facing);
+  assert.equal(pet.appearance().pose.x, x);
 });
