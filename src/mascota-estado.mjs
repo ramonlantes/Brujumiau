@@ -1,3 +1,4 @@
+import { turnLayers } from './secuencias.mjs';
 import { Locomocion } from './locomocion.mjs';
 import { AX, SCALE, parts } from './rig.mjs';
 
@@ -9,10 +10,12 @@ const offsets = Object.fromEntries(parts.map(part => [part.id, (part.home - AX) 
 const mouthReach = (439 - AX) * SCALE;
 const pace = { speed: 94, acceleration: 188 };
 const mealDuration = 4;
+const mealLowering = 0.8;
 const playDuration = 2.4;
 const nudgeAt = 0.45;
 const rollDuration = 0.9;
 const toyReach = 113;
+const throwDuration = 0.62;
 export const toySlots = { left: 245, center: 350, right: 455 };
 const toyMin = 180;
 const toyMax = 520;
@@ -21,12 +24,14 @@ const signs = {
   food: 'Brujumiau va hacia la comida.',
   water: 'Brujumiau va hacia el agua.',
   hello: 'Brujumiau se acerca a verte.',
+  window: 'Brujumiau se acerca a la ventana.',
   play: 'Dejas el ovillo en la alfombra. Brujumiau se acerca.'
 };
 
 export class Mascota {
   constructor({ random = Math.random, toyX = null } = {}) {
     this.random = random;
+    this.flight = null;
     this.toy = Number.isFinite(toyX) ? { x: clampToy(toyX), angle: 0 } : null;
     this.cat = new Locomocion({ x: 350, stride: 54, lift: 9, offsets });
     this.enter('idle', 7);
@@ -48,7 +53,7 @@ export class Mascota {
 
   placeToy(slot) {
     if (!Object.hasOwn(toySlots, slot)) throw new RangeError('Lugar desconocido');
-    if (this.state.kind === 'playing' ||
+    if (this.flight || this.state.kind === 'playing' ||
         (this.state.kind === 'walking' && this.state.action === 'play')) return false;
     this.toy = { x: toySlots[slot], angle: 0 };
     return true;
@@ -66,6 +71,9 @@ export class Mascota {
         } else if (action === 'play') {
           this.face(this.toy.direction);
           this.enter('playing', playDuration, action);
+        } else if (action === 'window') {
+          this.face(this.cat.x < 350 ? 1 : -1);
+          this.enter('watching', 5);
         } else if (action === 'hello') {
           this.enter('greeting', 3);
         } else {
@@ -75,19 +83,55 @@ export class Mascota {
     });
   }
 
+  approachToy() {
+    const preferred = this.cat.x <= 350 ? 1 : -1;
+    const x = this.toy?.x ?? Math.max(toyMin + 42, Math.min(toyMax - 42,
+      this.cat.x + preferred * (toyReach + 54)));
+    // Approach outer placements from the center of the room.
+    const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
+    this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
+    this.walk(x - direction * toyReach, 'play');
+  }
+
+  tossToy() {
+    if (this.flight) return 'El ovillo todavía está en el aire.';
+    const { kind } = this.state;
+    if (kind !== 'idle' && kind !== 'resting') return 'Brujumiau está ocupado. Puedes esperar aquí.';
+    const start = this.toy?.x ?? 350;
+    const end = start <= 350 ? 490 : 210;
+    this.flight = { start, end, x: start, height: 48, angle: 0, time: 0 };
+    if (kind === 'resting') return 'El ovillo cae en la alfombra. Brujumiau prefiere seguir tumbado.';
+    this.face(this.cat.directionTo(end));
+    this.enter('following-throw', Infinity);
+    return 'Lanzas el ovillo. Brujumiau irá a buscarlo cuando caiga.';
+  }
+
+  advanceThrow(seconds) {
+    const flight = this.flight;
+    if (!flight) return;
+    flight.time += seconds;
+    const phase = Math.min(1, flight.time / throwDuration);
+    flight.x = flight.start + (flight.end - flight.start) * phase;
+    flight.height = (1 - phase) * (48 + 220 * phase);
+    flight.angle = (flight.x - flight.start) / 22;
+    if (phase < 1) return;
+    this.toy = { x: flight.end, angle: flight.angle };
+    this.flight = null;
+    if (this.state.kind === 'following-throw') this.approachToy();
+  }
+
   invite(action) {
     if (!Object.hasOwn(signs, action)) throw new RangeError('Invitación desconocida');
     const { kind } = this.state;
+    if (kind === 'following-throw') return 'Brujumiau está siguiendo el ovillo.';
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'greeting') return 'Brujumiau te está mirando un momento.';
+    if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
     if (action === 'play') {
-      const preferred = this.cat.x <= 350 ? 1 : -1;
-      const x = this.toy?.x ?? Math.max(toyMin + 42, Math.min(toyMax - 42,
-        this.cat.x + preferred * (toyReach + 54)));
-      // Approach outer placements from the center of the room.
-      const direction = x < 310 ? -1 : x > 390 ? 1 : x >= this.cat.x ? 1 : -1;
-      this.toy = { x, start: x, direction, angle: this.toy?.angle ?? 0 };
-      this.walk(x - direction * toyReach, action);
+      this.approachToy();
+    } else if (action === 'window') {
+      this.walk(this.cat.x < 350 ? 275 : 425, action);
     } else {
       const bowl = bowls[action];
       const x = bowl ? bowl.x - bowl.facing * mouthReach : 350;
@@ -99,25 +143,32 @@ export class Mascota {
   update(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('Tiempo inválido');
     const current = this.state;
+    this.advanceThrow(seconds);
+    if (current.kind === 'following-throw') return;
     if (current.kind === 'walking') {
       this.cat.update(seconds);
       return;
     }
+    const timeBefore = current.time;
     current.time += seconds;
+    let cue;
     if (current.kind === 'playing') {
       const phase = Math.max(0, Math.min(1, (current.time - nudgeAt) / rollDuration));
       const distance = this.toy.direction * 42 * (1 - (1 - phase) ** 2);
       this.toy.x = clampToy(this.toy.start + distance);
+      if (timeBefore <= nudgeAt && current.time > nudgeAt && this.toy.x !== this.toy.start) cue = 'roll';
       this.toy.angle = (this.toy.x - this.toy.start) / 16;
     }
-    if (current.time < current.duration) return;
+    if (current.kind === 'meal' && current.action === 'water' &&
+        timeBefore < mealLowering && current.time >= mealLowering) cue = 'water';
+    if (current.time < current.duration) return cue;
     if (current.kind !== 'idle') {
       this.idle();
-      return;
+      return cue;
     }
     const options = ['rest', 'water'];
     if (this.toy && this.toy.x > toyMin && this.toy.x < toyMax) options.push('play');
-    options.push('walk');
+    options.push('window', 'walk');
     const choices = options.filter(action => action !== this.lastAutonomous);
     const action = choices[Math.floor(this.random() * choices.length)];
     this.lastAutonomous = action;
@@ -130,6 +181,7 @@ export class Mascota {
     const { kind, action, time } = this.state;
     const pose = this.cat.pose();
     if (kind === 'resting') return { pose, sprite: 'sleep' };
+    if (kind === 'following-throw') pose.head = -0.13;
     if (kind === 'playing') {
       const phase = Math.max(0, Math.min(1, (time - 0.16) / 0.58));
       const reach = Math.sin(Math.PI * phase) ** 2;
@@ -140,12 +192,20 @@ export class Mascota {
         pose.head += 0.07 * reach;
       }
     }
+    if (kind === 'watching') {
+      const easeIn = Math.min(1, time / 0.65);
+      const easeOut = Math.min(1, (this.state.duration - time) / 0.65);
+      pose.head = -0.13 * easeIn * easeOut;
+    }
     if (kind === 'greeting') {
-      pose.head = Math.sin(time * Math.PI) * 0.04;
+      const turnTime = 0.55;
+      const frontality = Math.max(0, Math.min(1, time / turnTime,
+        (this.state.duration - time) / turnTime));
+      pose.turn = turnLayers(frontality * 0.5, pose.facing);
     }
     if (kind !== 'meal') return { pose };
 
-    const lowering = 0.8;
+    const lowering = mealLowering;
     const last = mealDuration - lowering;
     const frame = time < lowering ? Math.floor(time / lowering * 6) :
       time >= last ? 5 - Math.floor((time - last) / lowering * 6) : 5;

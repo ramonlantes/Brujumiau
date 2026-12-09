@@ -25,9 +25,13 @@
     <section class="scene" aria-label="Habitación de Brujumiau">
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
       <div class="scene-bar">
-        <p id="state">Preparando la habitación…</p>
+        <div class="state-readout" aria-label="Estado actual de Brujumiau">
+          <strong id="mood" hidden></strong>
+          <p id="state">Preparando la habitación…</p>
+        </div>
         <div class="scene-controls">
           <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
+          <button id="sound" type="button" hidden>Activar sonido</button>
           <button id="pause" type="button" disabled>Pausar</button>
         </div>
       </div>
@@ -37,7 +41,8 @@
       <button type="button" data-invite="hello" disabled>Saludar</button>
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
       <button type="button" data-invite="water" disabled>Ofrecer agua</button>
-      <button type="button" data-invite="play" disabled>Jugar con el ovillo</button>
+      <button type="button" data-toss disabled>Lanzar el ovillo</button>
+      <button type="button" data-invite="window" disabled>Mirar la ventana</button>
     </section>
     <fieldset class="placements">
       <legend>Colocar el ovillo</legend>
