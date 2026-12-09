@@ -1,27 +1,36 @@
+import { setupQuestions } from './mascota-preguntas.mjs';
+import { roomAudio } from './mascota-audio.mjs';
 import { loadRoom, saveRoom } from './mascota-preferencias.mjs';
 import { Mascota, bowls } from './mascota-estado.mjs';
-import { drawRig, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
+import { drawRig, drawCharacterTurn, makeWalkingRig, SCALE, FLOOR, GROUND } from './rig.mjs';
 
 const canvas = document.getElementById('room');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('state');
+const mood = document.getElementById('mood');
 const reply = document.getElementById('reply');
 const pause = document.getElementById('pause');
+const audioButton = document.getElementById('sound');
 const observe = document.getElementById('observe');
 const interactions = document.getElementById('interactions');
-const actions = [...document.querySelectorAll('[data-invite]')];
-const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index)];
+const actions = [...document.querySelectorAll('[data-invite], [data-toss]')];
+const names = ['sleep', ...Array.from({ length: 6 }, (_, index) => 'feed-' + index),
+  'pose-stand-side', 'pose-stand-quarter', 'pose-stand-front'];
 const placements = [...document.querySelectorAll('[data-place]')];
 const storage = () => window.localStorage;
 const initial = loadRoom(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
 const pet = new Mascota({ toyX: initial.toyX });
 const stateText = {
-  idle: 'Brujumiau mira a su alrededor.',
-  walking: 'Brujumiau pasea por la habitación.',
-  greeting: 'Brujumiau te ha visto.',
-  playing: 'Brujumiau juega con el ovillo.',
-  resting: 'Brujumiau duerme.',
-  meal: 'Brujumiau se ha acercado a un cuenco.'
+  idle: ['Tranquilo', 'Brujumiau mira a su alrededor.'],
+  walking: ['Curioso', 'Brujumiau pasea por la habitación.'],
+  'following-throw': ['Atento', 'Brujumiau sigue el ovillo con la mirada.'],
+  singing: ['Contento', 'Brujumiau canta: miau, miau.'],
+  greeting: ['Atento', 'Brujumiau te ha visto.'],
+  watching: ['Curioso', 'Brujumiau mira por la ventana.'],
+  playing: ['Entretenido', 'Brujumiau juega con el ovillo.'],
+  resting: ['Descansando', 'Brujumiau duerme.'],
+  food: ['Comiendo', 'Brujumiau está en el cuenco de comida.'],
+  water: ['Bebiendo', 'Brujumiau está en el cuenco de agua.']
 };
 
 function oval(context, x, y, rx, ry, fill) {
@@ -110,7 +119,7 @@ function drawBowl(x, water, front) {
 function drawToy(toy) {
   oval(ctx, toy.x, 332, 19, 5, '#62402025');
   ctx.save();
-  ctx.translate(toy.x, 316);
+  ctx.translate(toy.x, 316 - (toy.height || 0));
   ctx.rotate(toy.angle);
   oval(ctx, 0, 0, 16, 16, '#a46073');
   ctx.strokeStyle = '#e5abba';
@@ -126,7 +135,8 @@ function drawToy(toy) {
 function drawCat(images, rig, { pose, sprite, lap }) {
   oval(ctx, pose.x, FLOOR + 1, sprite === 'sleep' ? 100 : 119, 11, '#62402025');
   if (!sprite) {
-    drawRig(ctx, rig, pose);
+    if (pose.turn) drawCharacterTurn(ctx, images, rig, pose);
+    else drawRig(ctx, rig, pose);
     return;
   }
   const image = images[sprite];
@@ -182,20 +192,41 @@ setupInstallation();
 async function start() {
   const images = Object.fromEntries(await Promise.all(names.map(async name => {
     const image = new Image();
-    image.src = (typeof EMBEDDED !== 'undefined' && EMBEDDED[name]) || 'assets/' + name + '.webp';
+    const path = name.startsWith('pose-') ? 'assets/character/extracted/' + name + '.png' :
+      'assets/' + name + '.webp';
+    image.src = (typeof EMBEDDED !== 'undefined' && EMBEDDED[name]) || path;
     await image.decode();
     return [name, image];
   })));
   const rig = makeWalkingRig(images['feed-0']);
   const room = makeRoom();
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const audio = AudioContext ? roomAudio(AudioContext) : null;
   let paused = initial.paused;
   let observing = initial.observing;
   let previous = null;
   let lastKind;
   let needsDraw = true;
 
+  const isAudible = () => !paused && !document.hidden;
+  if (audio) {
+    audioButton.hidden = false;
+    audioButton.addEventListener('click', async () => {
+      audioButton.disabled = true;
+      try {
+        await audio.toggle(isAudible);
+        audioButton.textContent = audio.enabled ? 'Silenciar' : 'Activar sonido';
+      } catch {
+        reply.textContent = 'El navegador no pudo activar el sonido.';
+      } finally {
+        audioButton.disabled = false;
+      }
+    });
+  }
+
   function setPause(value) {
     paused = value;
+    audio?.setAudible(isAudible());
     previous = null;
     pause.textContent = paused ? 'Reanudar' : 'Pausar';
     for (const button of actions) button.disabled = paused;
@@ -208,6 +239,13 @@ async function start() {
     observe.setAttribute('aria-expanded', String(!value));
     if (value) reply.textContent = '';
   }
+
+  const questions = document.getElementById('questions');
+  const openQuestions = document.getElementById('open-questions');
+  openQuestions.disabled = false;
+  openQuestions.addEventListener('click', setupQuestions(questions, () => {
+    reply.textContent = paused ? 'Has terminado las preguntas.' : pet.noticeQuiz();
+  }));
 
   const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null, observing);
   observe.disabled = false;
@@ -236,31 +274,41 @@ async function start() {
   }
   for (const button of actions) {
     button.addEventListener('click', () => {
-      reply.textContent = pet.invite(button.dataset.invite);
+      reply.textContent = button.hasAttribute('data-toss') ? pet.tossToy() : pet.invite(button.dataset.invite);
       remember();
     });
   }
   document.addEventListener('visibilitychange', () => {
     previous = null;
+    audio?.setAudible(isAudible());
     if (document.hidden) remember();
   });
   window.addEventListener('pagehide', remember);
 
   function frame(now) {
     if (!document.hidden && (!paused || needsDraw)) {
-      if (!paused && previous !== null) pet.update(Math.min(0.05, (now - previous) / 1000));
+      if (!paused && previous !== null) {
+        const wasFlying = Boolean(pet.flight);
+        const cue = pet.update(Math.min(0.05, (now - previous) / 1000));
+        if (wasFlying && !pet.flight) remember();
+        if (cue) audio?.play(cue);
+      }
       previous = now;
       ctx.drawImage(room, 0, 0);
       drawBowl(bowls.food.x, false, false);
       drawBowl(bowls.water.x, true, false);
       drawCat(images, rig, pet.appearance());
-      if (pet.toy) drawToy(pet.toy);
+      const toy = pet.flight || pet.toy;
+      if (toy) drawToy(toy);
       drawBowl(bowls.food.x, false, true);
       drawBowl(bowls.water.x, true, true);
       if (lastKind !== pet.state.kind) {
         if (lastKind === 'playing') remember();
         lastKind = pet.state.kind;
-        status.textContent = stateText[lastKind];
+        const [label, description] = stateText[lastKind === 'meal' ? pet.state.action : lastKind];
+        mood.textContent = label;
+        mood.hidden = false;
+        status.textContent = description;
       }
       needsDraw = false;
     }

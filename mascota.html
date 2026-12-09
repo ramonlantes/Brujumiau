@@ -25,9 +25,13 @@
     <section class="scene" aria-label="Habitación de Brujumiau">
       <canvas id="room" width="700" height="430" aria-label="Brujumiau en su habitación"></canvas>
       <div class="scene-bar">
-        <p id="state">Preparando la habitación…</p>
+        <div class="state-readout" aria-label="Estado actual de Brujumiau">
+          <strong id="mood" hidden></strong>
+          <p id="state">Preparando la habitación…</p>
+        </div>
         <div class="scene-controls">
           <button id="observe" type="button" aria-controls="interactions" aria-expanded="true" disabled>Solo observar</button>
+          <button id="sound" type="button" hidden>Activar sonido</button>
           <button id="pause" type="button" disabled>Pausar</button>
         </div>
       </div>
@@ -37,7 +41,8 @@
       <button type="button" data-invite="hello" disabled>Saludar</button>
       <button type="button" data-invite="food" disabled>Ofrecer comida</button>
       <button type="button" data-invite="water" disabled>Ofrecer agua</button>
-      <button type="button" data-invite="play" disabled>Jugar con el ovillo</button>
+      <button type="button" data-toss disabled>Lanzar el ovillo</button>
+      <button type="button" data-invite="window" disabled>Mirar la ventana</button>
     </section>
     <fieldset class="placements">
       <legend>Colocar el ovillo</legend>
@@ -45,9 +50,20 @@
       <button type="button" data-place="center" disabled>Centro</button>
       <button type="button" data-place="right" disabled>Derecha</button>
     </fieldset>
+    <button id="open-questions" type="button" disabled>Preguntas tranquilas</button>
     </div>
     <p id="reply" class="reply" role="status"></p>
   </main>
+  <dialog id="questions" aria-label="Preguntas tranquilas">
+    <h2>Preguntas de 2.º de primaria</h2>
+    <p id="question" tabindex="-1"></p>
+    <div id="answer-choices" class="answer-choices"></div>
+    <p id="answer-feedback" role="status"></p>
+    <div class="question-controls">
+      <button id="close-questions" type="button">Salir</button>
+      <button id="next-question" type="button" hidden>Siguiente pregunta</button>
+    </div>
+  </dialog>
   <script type="module" src="src/mascota.mjs"></script>
 </body>
 </html>

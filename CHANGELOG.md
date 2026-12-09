@@ -1,5 +1,30 @@
 # Registro de cambios
 
+## Preguntas tranquilas y canción
+
+- Rondas educativas sin nota ni límite de tiempo y un encuentro opcional con Brujumiau al terminar.
+- Melodía original de miau que puede sonar al completar de forma natural sus actividades.
+
+## Lanzar el ovillo
+
+- El ovillo vuela hasta la alfombra y Brujumiau puede ir a buscarlo. Si está descansando, el juguete cae sin despertarlo.
+
+## Saludo de frente
+
+- Brujumiau pasa por tres cuartos para mirar hacia la pantalla y vuelve a su perfil al terminar el saludo.
+
+## Sonido opcional
+
+- El ovillo y el agua tienen un efecto breve al activarlo. La habitación empieza en silencio y los efectos funcionan sin red.
+
+## Curiosidad por la ventana
+
+- Brujumiau puede mirar por la ventana por iniciativa propia o aceptar una invitación.
+
+## Estado actual de Brujumiau
+
+- La habitación muestra si Brujumiau está tranquilo, atento, entretenido, descansando, comiendo o bebiendo, sin puntuación acumulada.
+
 ## Habitación instalable
 
 - Acceso a la pantalla de inicio y reapertura sin red después de la primera carga en HTTPS o localhost.

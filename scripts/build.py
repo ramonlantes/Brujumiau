@@ -47,11 +47,12 @@ build(original, (original / "lab.js").read_text(), '<script src="lab.js"></scrip
       root / "Brujumiau-v03.html")
 
 game = "'use strict';\nconst modules = {};\n" + "\n".join(
-    bundle(file, file) for file in ("locomocion", "rig", "mascota-estado", "mascota-preferencias", "mascota")
+    bundle(file, file) for file in ("locomocion", "rig", "secuencias", "mascota-estado", "mascota-preferencias", "mascota-audio", "mascota-preguntas", "mascota")
 )
 build(root, "{\n" + game + "\n}", '<script type="module" src="src/mascota.mjs"></script>',
       root / "Brujumiau-mascota.html", entry="mascota.html", style="mascota.css",
-      include={"sleep", *(f"feed-{i}" for i in range(6))})
+      include={"sleep", "pose-stand-side", "pose-stand-quarter", "pose-stand-front",
+               *(f"feed-{i}" for i in range(6))})
 
 worker = root / "mascota-sw.js"
 worker_source = worker.read_text()

@@ -1,8 +1,16 @@
 # Brujumiau
 
-**Mascota jugable.** Abre `mascota.html` desde el servidor local o descarga `Brujumiau-mascota.html` para usarla sin conexión. Puedes saludar a Brujumiau, ofrecerle comida o agua, invitarlo a jugar con un ovillo y pausar la escena. Brujumiau también pasea, bebe, descansa y puede jugar con un ovillo que ya esté en la alfombra por su cuenta. Con **Solo observar** puedes ocultar las invitaciones mientras la habitación sigue activa. Al descansar puede preferir que solo lo acompañes.
+**Mascota jugable.** Abre `mascota.html` desde el servidor local o descarga `Brujumiau-mascota.html` para usarla sin conexión. Puedes saludar a Brujumiau, ofrecerle comida o agua, lanzarle el ovillo o mirar por la ventana y pausar la escena. Brujumiau también pasea, bebe, descansa y puede jugar con un ovillo que ya esté en la alfombra por su cuenta. Con **Solo observar** puedes ocultar las invitaciones mientras la habitación sigue activa. Al saludar, Brujumiau se vuelve hacia ti un momento. Al descansar puede preferir que solo lo acompañes.
 
-Los cuencos están siempre disponibles. Puedes colocar el ovillo a la izquierda, en el centro o a la derecha. Si el navegador admite almacenamiento local, la habitación recuerda la pausa, el modo de observación y la posición del juguete. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
+El estado visible describe el momento actual, como Tranquilo, Entretenido o Descansando. No hay un medidor de bienestar que mantener. Los cuencos están siempre disponibles. Puedes colocar el ovillo a la izquierda, en el centro o a la derecha. Si lo lanzas, Brujumiau irá a buscarlo tras la caída cuando esté disponible. Si está tumbado, puede quedarse descansando. Si el navegador admite almacenamiento local, la habitación recuerda la pausa, el modo de observación y la posición del juguete. La actividad transcurre mientras la página está visible y no hay penalizaciones por cerrar o pausar.
+
+**Activar sonido** habilita efectos suaves al rodar el ovillo y beber. Cada sesión comienza en silencio. La pausa y el cambio de pestaña silencian la habitación.
+
+## Preguntas y canción
+
+**Preguntas tranquilas** ofrece rondas de tres ejercicios breves de matemáticas, lengua y naturaleza de nivel orientativo de 2.º de primaria. Cada respuesta tiene una explicación. Al cerrar una ronda, si Brujumiau lleva un rato dormido, puede asomarse aunque hayas fallado alguna respuesta.
+
+Puede cantar una melodía original de «miau miau» una vez por sesión tras comer, beber, descansar y jugar. La canción suena con **Activar sonido**. La habitación describe el momento sin mostrar objetivos ni guardar esas actividades entre visitas.
 
 ## Añadir a la pantalla de inicio
 
