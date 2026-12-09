@@ -31,6 +31,8 @@ const signs = {
 export class Mascota {
   constructor({ random = Math.random, toyX = null } = {}) {
     this.random = random;
+    this.completedActivities = new Set();
+    this.sang = false;
     this.flight = null;
     this.toy = Number.isFinite(toyX) ? { x: clampToy(toyX), angle: 0 } : null;
     this.cat = new Locomocion({ x: 350, stride: 54, lift: 9, offsets });
@@ -125,6 +127,7 @@ export class Mascota {
     const { kind } = this.state;
     if (kind === 'following-throw') return 'Brujumiau está siguiendo el ovillo.';
     if (kind === 'resting') return 'Brujumiau está descansando. Puedes acompañarlo.';
+    if (kind === 'singing') return 'Brujumiau está cantando un momento.';
     if (kind === 'greeting') return 'Brujumiau te está mirando un momento.';
     if (kind === 'watching') return 'Brujumiau prefiere seguir mirando por la ventana.';
     if (kind === 'walking' || kind === 'meal' || kind === 'playing') return 'Brujumiau está ocupado. Puedes esperar aquí.';
@@ -138,6 +141,14 @@ export class Mascota {
       this.walk(x, action);
     }
     return signs[action];
+  }
+
+  noticeQuiz() {
+    if (this.state.kind !== 'resting' || this.state.time < 2) {
+      return 'Has terminado las preguntas. Puedes seguir acompañando a Brujumiau.';
+    }
+    this.enter('greeting', 3);
+    return 'Brujumiau abre los ojos y se asoma un momento.';
   }
 
   update(seconds) {
@@ -163,6 +174,13 @@ export class Mascota {
         timeBefore < mealLowering && current.time >= mealLowering) cue = 'water';
     if (current.time < current.duration) return cue;
     if (current.kind !== 'idle') {
+      if (current.kind === 'meal') this.completedActivities.add(current.action);
+      if (current.kind === 'resting' || current.kind === 'playing') this.completedActivities.add(current.kind);
+      if (!this.sang && this.completedActivities.size === 4) {
+        this.sang = true;
+        this.enter('singing', 3.2);
+        return 'song';
+      }
       this.idle();
       return cue;
     }
@@ -197,7 +215,7 @@ export class Mascota {
       const easeOut = Math.min(1, (this.state.duration - time) / 0.65);
       pose.head = -0.13 * easeIn * easeOut;
     }
-    if (kind === 'greeting') {
+    if (kind === 'greeting' || kind === 'singing') {
       const turnTime = 0.55;
       const frontality = Math.max(0, Math.min(1, time / turnTime,
         (this.state.duration - time) / turnTime));

@@ -75,11 +75,32 @@ async function main() {
     await standalone.waitForFunction(() => window.cuesPlayed === 1);
     await standalone.getByRole('button', { name: 'Silenciar' }).click();
     await standalone.getByRole('button', { name: 'Activar sonido' }).waitFor();
+    await standalone.getByRole('button', { name: 'Preguntas tranquilas' }).click();
+    const quiz = standalone.getByRole('dialog');
+    await quiz.getByRole('button', { name: '17', exact: true }).click();
+    assert.match(await quiz.getByRole('status').textContent(), /19/);
+    await quiz.getByRole('button', { name: 'Siguiente pregunta' }).click();
+    await quiz.getByRole('button', { name: 'Flores', exact: true }).click();
+    await quiz.getByRole('button', { name: 'Siguiente pregunta' }).click();
+    await quiz.getByRole('button', { name: 'La raíz', exact: true }).click();
+    await quiz.getByRole('button', { name: 'Volver a la habitación' }).click();
+    assert.equal(await quiz.isVisible(), false);
     assert.deepEqual(requests, []);
     const installed = await browser.newContext({ ...devices['Pixel 7'] });
     const room = await installed.newPage();
     record(room);
     await room.goto(origin + '/mascota.html');
+    const peak = await room.evaluate(async () => {
+      const { makeSong } = await import(new URL('./src/mascota-audio.mjs', location.href));
+      const context = new OfflineAudioContext(1, 144000, 48000);
+      const source = context.createBufferSource();
+      source.buffer = makeSong(context);
+      source.connect(context.destination);
+      source.start();
+      const rendered = await context.startRendering();
+      return rendered.getChannelData(0).reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+    });
+    assert.ok(peak > 0.06 && peak < 0.2);
     await room.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
     const manifest = await room.evaluate(async () => {
       const link = document.querySelector('link[rel=manifest]');

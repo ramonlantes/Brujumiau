@@ -3,6 +3,28 @@ const effects = {
   water: { seconds: 0.11, frequency: 910, gain: 0.12 }
 };
 
+// A short original melody. Each note glides and changes timbre like a meow.
+const tune = [[0, 392], [0.40, 440], [0.82, 523.25], [1.40, 493.88], [1.85, 440], [2.28, 392]];
+
+export function makeSong(context) {
+  const length = Math.ceil(2.85 * context.sampleRate);
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (const [start, pitch] of tune) {
+    const first = Math.round(start * context.sampleRate);
+    const count = Math.round(0.35 * context.sampleRate);
+    let angle = 0;
+    for (let i = 0; i < count; i++) {
+      const t = i / count;
+      angle += 2 * Math.PI * pitch * (0.89 + 0.23 * Math.sin(Math.PI * t)) / context.sampleRate;
+      const envelope = Math.sin(Math.PI * t) ** 2;
+      samples[first + i] = 0.09 * envelope * (Math.sin(angle) +
+        (0.35 - 0.23 * t) * Math.sin(2 * angle) + 0.11 * Math.sin(3 * angle));
+    }
+  }
+  return buffer;
+}
+
 export function roomAudio(AudioContext) {
   let context;
   let output;
@@ -33,7 +55,16 @@ export function roomAudio(AudioContext) {
     setAudible,
     play(cue) {
       const effect = effects[cue];
-      if (!enabled || !effect || context.state !== 'running') return;
+      if (!enabled || context.state !== 'running') return;
+      if (cue === 'song') {
+        const source = context.createBufferSource();
+        source.buffer = makeSong(context);
+        source.connect(output);
+        source.onended = () => source.disconnect();
+        source.start();
+        return;
+      }
+      if (!effect) return;
       const length = Math.ceil(effect.seconds * context.sampleRate);
       const buffer = context.createBuffer(1, length, context.sampleRate);
       const samples = buffer.getChannelData(0);

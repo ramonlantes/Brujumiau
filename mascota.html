@@ -50,9 +50,20 @@
       <button type="button" data-place="center" disabled>Centro</button>
       <button type="button" data-place="right" disabled>Derecha</button>
     </fieldset>
+    <button id="open-questions" type="button" disabled>Preguntas tranquilas</button>
     </div>
     <p id="reply" class="reply" role="status"></p>
   </main>
+  <dialog id="questions" aria-label="Preguntas tranquilas">
+    <h2>Preguntas de 2.º de primaria</h2>
+    <p id="question" tabindex="-1"></p>
+    <div id="answer-choices" class="answer-choices"></div>
+    <p id="answer-feedback" role="status"></p>
+    <div class="question-controls">
+      <button id="close-questions" type="button">Salir</button>
+      <button id="next-question" type="button" hidden>Siguiente pregunta</button>
+    </div>
+  </dialog>
   <script type="module" src="src/mascota.mjs"></script>
 </body>
 </html>

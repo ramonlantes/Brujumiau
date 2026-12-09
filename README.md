@@ -6,6 +6,12 @@ El estado visible describe el momento actual, como Tranquilo, Entretenido o Desc
 
 **Activar sonido** habilita efectos suaves al rodar el ovillo y beber. Cada sesión comienza en silencio. La pausa y el cambio de pestaña silencian la habitación.
 
+## Preguntas y canción
+
+**Preguntas tranquilas** ofrece rondas de tres ejercicios breves de matemáticas, lengua y naturaleza de nivel orientativo de 2.º de primaria. Cada respuesta tiene una explicación. Al cerrar una ronda, si Brujumiau lleva un rato dormido, puede asomarse aunque hayas fallado alguna respuesta.
+
+Puede cantar una melodía original de «miau miau» una vez por sesión tras comer, beber, descansar y jugar. La canción suena con **Activar sonido**. La habitación describe el momento sin mostrar objetivos ni guardar esas actividades entre visitas.
+
 ## Añadir a la pantalla de inicio
 
 Para abrir la habitación como aplicación, visita `mascota.html` desde un alojamiento HTTPS y usa **Instalar** cuando aparezca o **Añadir a pantalla de inicio** en el menú del navegador. La primera visita necesita conexión. Luego se puede abrir la habitación sin red desde el acceso instalado. El laboratorio requiere conexión cuando se usa desde un alojamiento web.

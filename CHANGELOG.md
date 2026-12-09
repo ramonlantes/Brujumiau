@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Preguntas tranquilas y canción
+
+- Rondas educativas sin nota ni límite de tiempo y un encuentro opcional con Brujumiau al terminar.
+- Melodía original de miau que puede sonar al completar de forma natural sus actividades.
+
 ## Lanzar el ovillo
 
 - El ovillo vuela hasta la alfombra y Brujumiau puede ir a buscarlo. Si está descansando, el juguete cae sin despertarlo.

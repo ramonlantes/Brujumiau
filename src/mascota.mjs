@@ -1,3 +1,4 @@
+import { setupQuestions } from './mascota-preguntas.mjs';
 import { roomAudio } from './mascota-audio.mjs';
 import { loadRoom, saveRoom } from './mascota-preferencias.mjs';
 import { Mascota, bowls } from './mascota-estado.mjs';
@@ -23,6 +24,7 @@ const stateText = {
   idle: ['Tranquilo', 'Brujumiau mira a su alrededor.'],
   walking: ['Curioso', 'Brujumiau pasea por la habitación.'],
   'following-throw': ['Atento', 'Brujumiau sigue el ovillo con la mirada.'],
+  singing: ['Contento', 'Brujumiau canta: miau, miau.'],
   greeting: ['Atento', 'Brujumiau te ha visto.'],
   watching: ['Curioso', 'Brujumiau mira por la ventana.'],
   playing: ['Entretenido', 'Brujumiau juega con el ovillo.'],
@@ -237,6 +239,13 @@ async function start() {
     observe.setAttribute('aria-expanded', String(!value));
     if (value) reply.textContent = '';
   }
+
+  const questions = document.getElementById('questions');
+  const openQuestions = document.getElementById('open-questions');
+  openQuestions.disabled = false;
+  openQuestions.addEventListener('click', setupQuestions(questions, () => {
+    reply.textContent = paused ? 'Has terminado las preguntas.' : pet.noticeQuiz();
+  }));
 
   const remember = () => saveRoom(storage, paused, pet.toy?.x ?? null, observing);
   observe.disabled = false;

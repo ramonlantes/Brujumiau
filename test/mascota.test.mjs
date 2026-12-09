@@ -228,3 +228,39 @@ test('El lanzamiento cae junto a Brujumiau tumbado sin obligarlo a levantarse', 
   assert.equal(pet.state.kind, 'resting');
   assert.equal(pet.cat.route, null);
 });
+
+test('Las preguntas pueden suceder durante el descanso y despertar la curiosidad sin puntuación', () => {
+  const cat = new Mascota({ random: () => 0 });
+  cat.update(7);
+  assert.equal(cat.state.kind, 'resting');
+  cat.noticeQuiz();
+  assert.equal(cat.state.kind, 'resting');
+  cat.update(2.1);
+  assert.match(cat.noticeQuiz(), /se asoma/);
+  assert.equal(cat.state.kind, 'greeting');
+  assert.equal(cat.completedActivities.size, 0);
+});
+
+test('El miau musical ocurre una vez tras comer, beber, jugar y terminar el descanso', () => {
+  const cat = new Mascota({ random: () => 0 });
+  const cues = [];
+  function until(kind) {
+    for (let i = 0; i < 3600 && cat.state.kind !== kind; i++) {
+      const cue = cat.update(1 / 120);
+      if (cue) cues.push(cue);
+    }
+    assert.equal(cat.state.kind, kind);
+  }
+  for (const action of ['food', 'water', 'play']) {
+    cat.invite(action);
+    until('idle');
+  }
+  assert.ok(!cues.includes('song'));
+  until('resting');
+  until('singing');
+  assert.deepEqual(cues.filter(cue => cue === 'song'), ['song']);
+  until('idle');
+  until('resting');
+  until('idle');
+  assert.deepEqual(cues.filter(cue => cue === 'song'), ['song']);
+});
